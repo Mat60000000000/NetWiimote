@@ -54,6 +54,21 @@ Friends update in one click when the host has a newer version; settings and the 
 Beta, tested up to 3 players; not tested with 4 players or more. Rumble (beta, not yet tested remotely). Windows only, private network needed for remote play.
 *Coming soon:* recenter with the **Share** button, start with Windows, check for updates at startup.
 
+## Known issues
+These are problems we have already met and what worked for us. It may not work every time.
+
+- **Wiimote cuts out mid-game.** It stops suddenly, and if you turn it back on it cuts out again.
+  Tip: unplug and replug the Dolphin Bar (it worked for us; the cause is not found yet).
+- **D-pad works only now and then.** One direction stops responding, then another.
+  Tip: restart everything: the launcher, the Wiimote and the Dolphin Bar (it worked for us).
+- **Choppy picture in 4K for remote play.** The picture freezes now and then at 2160p.
+  Tip: in « Ma qualité TV » (my TV quality), pick 1440p or 1080p (in tests: no stutter at 1080p or 1440p).
+- **First load of a game is very long.** The game takes a long time to start; Cemu's log may say
+  « Cached Vulkan pipeline corrupted ». Tip: wait: Cemu rebuilds its cache, then it is normal.
+
+If it does not help: run the test, click « Copier le rapport » (copy report) and send it to the host or on Discord
+(careful, the report is not anonymous: see « Help » just below).
+
 ## Help
 In the launcher, run the test, click **« Copier le rapport »** (copy report) and send it to the host or on Discord.
 **The report is not anonymous:** it may contain the host's and your PC's addresses and your Windows account name

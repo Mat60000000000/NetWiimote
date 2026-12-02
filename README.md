@@ -138,6 +138,24 @@ poser, et le lanceur vérifiera ce cachet avant d'installer.
 
 ---
 
+## Problèmes connus
+
+Voici les problèmes qu'on a déjà rencontrés et ce qui a marché chez nous. Ça ne marche pas forcément à chaque fois.
+
+- **Wiimote coupée en pleine partie.** Elle s'arrête d'un coup, et si tu la rallumes elle se recoupe.
+  Astuce : débranche puis rebranche la Dolphin Bar (ça a marché chez nous ; la cause n'est pas encore trouvée).
+- **Croix directionnelle qui marche par moments.** Une direction ne répond plus, puis une autre.
+  Astuce : relance tout : le lanceur, la Wiimote et la Dolphin Bar (ça a marché chez nous).
+- **Image qui saccade en 4K à distance.** L'image se fige de temps en temps en 2160p.
+  Astuce : dans « Ma qualité TV », choisis 1440p ou 1080p (en test : aucune saccade en 1080p ni en 1440p).
+- **Premier chargement d'un jeu très long.** Le jeu met longtemps à démarrer ; le journal de Cemu peut dire
+  « Cached Vulkan pipeline corrupted ». Astuce : attends : Cemu refait son cache, puis c'est normal.
+
+Si ça ne marche pas : lance le test, clique sur « Copier le rapport », et envoie-le à l'hôte ou sur le Discord
+(attention, le rapport n'est pas anonyme : voir « Aide » juste en dessous).
+
+---
+
 ## Aide
 
 Quelque chose ne marche pas ?
