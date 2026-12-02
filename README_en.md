@@ -51,7 +51,7 @@ Friends update in one click when the host has a newer version; settings and the 
 *Coming soon:* **signed updates** (the launcher checks the author's signature before installing).
 
 ## Limits
-Beta, tested up to 3 players; not tested with 4 players or more. Windows only, private network needed for remote play.
+Beta, tested up to 3 players; not tested with 4 players or more. Rumble (beta, not yet tested remotely). Windows only, private network needed for remote play.
 *Coming soon:* recenter with the **Share** button, start with Windows, check for updates at startup.
 
 ## Help
@@ -63,7 +63,8 @@ In the launcher, run the test, click **« Copier le rapport »** (copy report) a
 NetWiimote: **Mozilla Public License 2.0** (`LICENSE`). Third-party software and licenses: **`LICENCES_TIERCES.txt`**.
 Modified Cemu (MPL 2.0) source: https://github.com/Mat60000000000/Cemu (branch `motionplus-netwiimote`);
 changed files listed in `cemu\SOURCE.txt`. Not affiliated with Nintendo or the Cemu team; Wii, Wii U, Wiimote and
-MotionPlus are Nintendo trademarks.
+MotionPlus are Nintendo trademarks. Steam, Steam Deck, Steam Controller, DualShock, DualSense and Switch Pro
+Controller are trademarks of their respective owners.
 
 ## Links
 Made by **Mat60** — Discord https://discord.gg/tudcxznUbJ · YouTube https://www.youtube.com/@Mat60000 ·

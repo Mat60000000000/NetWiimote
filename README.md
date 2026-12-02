@@ -19,7 +19,7 @@ mais pour la Wii U.
 - **MotionPlus** (gyroscope) : avec une Wiimote Plus ou l'accessoire MotionPlus, avec ou sans Nunchuk.
 - **Nunchuk** : stick et boutons C / Z.
 - **Pointeur** (viser l'écran) : avec une Dolphin Bar ou une barre de capteur.
-- **Vibrations** (bêta) : la Wiimote de l'ami vibre quand le jeu le demande (case « Vibrations » de l'hôte,
+- **Vibrations** (bêta, pas encore testé à distance) : la Wiimote de l'ami vibre quand le jeu le demande (case « Vibrations » de l'hôte,
   onglet Avancé).
 - **GamePad Wii U** : un joueur peut le remplacer par une manette avec gyroscope (Switch Pro, DualShock 4,
   DualSense, Steam Controller…). Pour la recentrer, tiens le bouton Moins une seconde.
@@ -168,6 +168,8 @@ Quelque chose ne marche pas ?
   La liste des fichiers modifiés est dans `cemu\SOURCE.txt`, à côté de Cemu NetWiimote.
 - NetWiimote n'est lié ni à Nintendo ni à l'équipe de Cemu. Wii, Wii U, Wiimote et MotionPlus sont des marques
   de Nintendo.
+- Steam, Steam Deck, Steam Controller, DualShock, DualSense et Switch Pro Controller sont des marques de leurs
+  propriétaires.
 
 ---
 
