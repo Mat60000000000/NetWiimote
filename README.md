@@ -144,8 +144,10 @@ Voici les problèmes qu'on a déjà rencontrés et ce qui a marché chez nous. �
 
 - **Wiimote coupée en pleine partie.** Elle s'arrête d'un coup, et si tu la rallumes elle se recoupe.
   Astuce : débranche puis rebranche la Dolphin Bar (ça a marché chez nous ; la cause n'est pas encore trouvée).
-- **Croix directionnelle qui marche par moments.** Une direction ne répond plus, puis une autre.
-  Astuce : relance tout : le lanceur, la Wiimote et la Dolphin Bar (ça a marché chez nous).
+- **Une direction de la croix ne répond plus.** Astuce 1 : éteins puis rallume la Wiimote (ça a marché chez nous).
+  Astuce 2 : si ça ne change rien, ouvre Cemu (Options → Réglages des manettes), choisis la place du joueur et vérifie
+  que le champ de cette direction n'est pas vide ; remets la touche si elle l'est (ça a marché chez nous). Ne change
+  rien d'autre : laisse l'extension sur « Auto » (c'est elle qui détecte tout seul le MotionPlus et le Nunchuk).
 - **Image qui saccade en 4K à distance.** L'image se fige de temps en temps en 2160p.
   Astuce : dans « Ma qualité TV », choisis 1440p ou 1080p (en test : aucune saccade en 1080p ni en 1440p).
 - **Premier chargement d'un jeu très long.** Le jeu met longtemps à démarrer ; le journal de Cemu peut dire

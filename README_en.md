@@ -59,8 +59,10 @@ These are problems we have already met and what worked for us. It may not work e
 
 - **Wiimote cuts out mid-game.** It stops suddenly, and if you turn it back on it cuts out again.
   Tip: unplug and replug the Dolphin Bar (it worked for us; the cause is not found yet).
-- **D-pad works only now and then.** One direction stops responding, then another.
-  Tip: restart everything: the launcher, the Wiimote and the Dolphin Bar (it worked for us).
+- **One D-pad direction stops responding.** Tip 1: turn the Wiimote off and on again (it worked for us).
+  Tip 2: if nothing changes, open Cemu (Options → Input settings), pick the player's slot and check that the field of
+  that direction is not empty; set the button again if it is (it worked for us). Change nothing else: leave
+  Extensions on Auto, it detects MotionPlus and Nunchuk by itself.
 - **Choppy picture in 4K for remote play.** The picture freezes now and then at 2160p.
   Tip: in « Ma qualité TV » (my TV quality), pick 1440p or 1080p (in tests: no stutter at 1080p or 1440p).
 - **First load of a game is very long.** The game takes a long time to start; Cemu's log may say
