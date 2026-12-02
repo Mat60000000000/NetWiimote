@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Prototype flux GamePad (WebRTC)</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  video { width: 100%; height: 100%; object-fit: contain; background: #000; }
+  #info {
+    position: fixed; left: 8px; bottom: 8px; padding: 6px 10px; border-radius: 6px;
+    background: rgba(0,0,0,.65); color: #E8EAF0; font: 13px/1.4 Consolas, monospace; white-space: pre;
+  }
+  #info.bad { color: #F5B942; }
+  #close, #sound {
+    position: fixed; right: 8px; top: 8px; font: 14px "Segoe UI", sans-serif; padding: 6px 12px; cursor: pointer;
+    background: rgba(0,0,0,.65); color: #C4CADB; border: 1px solid #3A4152; border-radius: 6px;
+  }
+  #sound { right: 84px; }
+  #sound.off { color: #F5B942; }
+</style>
+</head>
+<body>
+<video id="v" autoplay muted playsinline></video>
+<div id="info">connexion...</div>
+<audio id="a" autoplay></audio>
+<button id="sound" hidden title="couper / remettre le son du GamePad (meme reglage que la case du lanceur)">Son : actif</button>
+<button id="close" title="fermer le lecteur (clic dans l'image puis F11 : plein ecran / fenetre ; Echap : sortir du plein ecran)">Fermer</button>
+<script>
+// ports a ouvrir chez l'hote : lanceur = TCP 26793 / UDP 26794 ; MediaMTX lance a la main = TCP 8889 / UDP 8189
+function tcpPort() { const m = /:(\d+)\//.exec(TARGET); return m ? m[1] : "8889"; }
+function udpPort() { return tcpPort() === "26793" ? "26794" : "8189"; }
+// Lecteur WebRTC minimal (protocole WHEP de MediaMTX). Adresses mises par viewer.py :
+// la page parle au relais local (URL_WHEP = /whep), qui retransmet a MediaMTX (TARGET).
+const URL_WHEP = "__WHEP_URL__";
+const TARGET = "__TARGET__";
+// son : flux a part (l'image ne l'attend jamais) ; vide = image seule
+const URL_AUDIO = "__AUDIO_URL__";
+const video = document.getElementById("v");
+const info = document.getElementById("info");
+let pc = null, retryTimer = null, prev = null, startedAt = 0, session = null;
+// reglages d'essai par l'adresse (?jbt=off&pdh=off) ; par defaut : jitterBufferTarget = 0 et playoutDelayHint = 0
+const Q = new URLSearchParams(location.search);
+const OPT_JBT = Q.get("jbt") || "0", OPT_PDH = Q.get("pdh") || "0";
+window.lastStats = null;     // dernieres mesures (lues par les scripts de test)
+
+// delai reception -> affichage prevu, image par image (requestVideoFrameCallback)
+let dispSum = 0, dispN = 0;
+// regularite : ecart entre deux images affichees (min / moyen / max), images sautees (decodees mais jamais montrees)
+// et images doublees (une image restee affichee plus d'une periode de 1/60 s : la suivante est arrivee en retard)
+const FRAME_MS = 1000 / 60;
+let reg = { last: null, lastPresented: null, n: 0, sum: 0, min: Infinity, max: 0, skipped: 0, doubled: 0 };
+function onFrame(now, meta) {
+  if (meta.receiveTime && meta.expectedDisplayTime) { dispSum += meta.expectedDisplayTime - meta.receiveTime; dispN++; }
+  if (reg.last !== null) {
+    const d = now - reg.last;
+    reg.n++; reg.sum += d; reg.min = Math.min(reg.min, d); reg.max = Math.max(reg.max, d);
+    reg.doubled += Math.max(0, Math.round(d / FRAME_MS) - 1);
+  }
+  if (reg.lastPresented !== null && meta.presentedFrames > reg.lastPresented + 1)
+    reg.skipped += meta.presentedFrames - reg.lastPresented - 1;
+  reg.last = now; reg.lastPresented = meta.presentedFrames;
+  video.requestVideoFrameCallback(onFrame);
+}
+if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(onFrame);
+// frequence de l'ecran de l'ami (une image a 60 i/s sur un ecran 144 Hz ne peut pas etre parfaitement reguliere)
+let rafN = 0;
+let hwGuess = null;          // decodage materiel d'apres navigator.mediaCapabilities (null = pas encore demande)
+(function tick() { rafN++; requestAnimationFrame(tick); })();
+
+function show(text, bad) { info.textContent = text; info.className = bad ? "bad" : ""; }
+
+function retry(why) {
+  show("pas d'image : " + why + "\nnouvel essai dans 2 s...", true);
+  if (pc) { try { pc.close(); } catch (e) {} pc = null; }
+  if (session) { fetch(session, { method: "DELETE" }).catch(() => {}); session = null; }   // libere la session chez MediaMTX
+  clearTimeout(retryTimer);
+  retryTimer = setTimeout(connect, 2000);
+}
+
+async function connect() {
+  prev = null;
+  pc = new RTCPeerConnection();
+  const me = pc;
+  pc.addTransceiver("video", { direction: "recvonly" });
+  pc.ontrack = ev => {
+    const r = ev.receiver;
+    // le moins de reserve possible avant affichage (Chromium : jitterBufferTarget en ms ; ancien nom : playoutDelayHint en s)
+    if (OPT_JBT !== "off") try { r.jitterBufferTarget = parseFloat(OPT_JBT); } catch (e) {}
+    if (OPT_PDH !== "off") try { r.playoutDelayHint = parseFloat(OPT_PDH); } catch (e) {}
+    video.srcObject = ev.streams[0] || new MediaStream([ev.track]);
+    startedAt = performance.now();
+  };
+  pc.onconnectionstatechange = () => {
+    if (me !== pc) return;
+    if (pc.connectionState === "failed" || pc.connectionState === "disconnected" || pc.connectionState === "closed")
+      retry("connexion " + pc.connectionState + " (l'image passe en UDP : pare-feu UDP " + udpPort() + " du PC 1 ?)\n  flux : " + TARGET);
+  };
+  try {
+    await pc.setLocalDescription(await pc.createOffer());
+    // attendre la fin de la recherche des chemins reseau (au plus 1 s), pour tout envoyer en une fois
+    await new Promise(res => {
+      if (pc.iceGatheringState === "complete") return res();
+      const t = setTimeout(res, 1000);
+      pc.addEventListener("icegatheringstatechange", () => { if (pc.iceGatheringState === "complete") { clearTimeout(t); res(); } });
+    });
+    let resp;
+    try {
+      resp = await fetch(URL_WHEP, { method: "POST", headers: { "Content-Type": "application/sdp" }, body: pc.localDescription.sdp });
+    } catch (e) {
+      return retry("le relais local ne repond pas\n  appel : POST " + location.origin + URL_WHEP + "\n  erreur : " + (e.name || "") + " " + e.message +
+                   "\n  (viewer.py est-il toujours lance ?)");
+    }
+    const text = await resp.text();
+    if (resp.status !== 201 && resp.status !== 200) {
+      let hint = "";
+      if (resp.status === 404) hint = "\n  (le flux n'existe pas : ffmpeg n'envoie pas, ou mauvais nom de flux)";
+      if (resp.status === 502) hint = "\n  (MediaMTX injoignable : mediamtx.exe lance ? adresse ? pare-feu TCP " + tcpPort() + " ?)";
+      return retry("reponse " + resp.status + " " + resp.statusText + "\n  appel : POST " + TARGET + " (via " + URL_WHEP + ")" +
+                   "\n  message : " + text.slice(0, 300) + hint);
+    }
+    session = resp.headers.get("Location");
+    await pc.setRemoteDescription({ type: "answer", sdp: text });
+    show("connecte a " + TARGET + ", attente des images...");
+  } catch (e) {
+    retry("erreur WebRTC : " + (e.name || "") + " " + e.message + "\n  flux : " + TARGET);
+  }
+}
+
+// statistiques chaque seconde
+setInterval(async () => {
+  if (!pc || pc.connectionState !== "connected") return;
+  const stats = await pc.getStats();
+  let v = null, pair = null;
+  stats.forEach(s => {
+    if (s.type === "inbound-rtp" && s.kind === "video") v = s;
+    if (s.type === "candidate-pair" && s.state === "succeeded" && s.nominated) pair = s;
+  });
+  if (!v) return;
+  const p = prev || v;
+  const dt = Math.max(0.001, (v.timestamp - p.timestamp) / 1000);
+  const recv = (v.framesReceived || 0) - (p.framesReceived || 0);
+  const dropped = (v.framesDropped || 0) - (p.framesDropped || 0);
+  const lost = (v.packetsLost || 0) - (p.packetsLost || 0);
+  const kbits = ((v.bytesReceived || 0) - (p.bytesReceived || 0)) * 8 / 1000 / dt;
+  const jbN = (v.jitterBufferEmittedCount || 0) - (p.jitterBufferEmittedCount || 0);
+  const jb = jbN > 0 ? ((v.jitterBufferDelay || 0) - (p.jitterBufferDelay || 0)) / jbN * 1000 : 0;
+  const decN = (v.framesDecoded || 0) - (p.framesDecoded || 0);
+  const dec = decN > 0 ? ((v.totalDecodeTime || 0) - (p.totalDecodeTime || 0)) / decN * 1000 : 0;
+  const proc = decN > 0 ? ((v.totalProcessingDelay || 0) - (p.totalProcessingDelay || 0)) / decN * 1000 : 0;
+  const disp = dispN > 0 ? dispSum / dispN : 0;
+  dispSum = 0; dispN = 0;
+  const r = reg;
+  const regAvg = r.n ? r.sum / r.n : 0, regMin = r.n ? r.min : 0, regMax = r.n ? r.max : 0;
+  const doubled = r.doubled / dt, skipped = r.skipped / dt;
+  reg = { last: r.last, lastPresented: r.lastPresented, n: 0, sum: 0, min: Infinity, max: 0, skipped: 0, doubled: 0 };
+  const hz = rafN / dt; rafN = 0;
+  // materiel ou logiciel : les stats WebRTC ne le disent pas toujours (WebView2) ; sinon on demande au navigateur
+  // s'il decode ce format (H.264, cette taille, 60 i/s) de facon economique, c'est-a-dire par la carte graphique
+  let hwFlag = v.powerEfficientDecoder;
+  if (hwFlag === undefined && v.frameWidth) {
+    if (hwGuess === null && navigator.mediaCapabilities) {
+      hwGuess = "?";
+      navigator.mediaCapabilities.decodingInfo({ type: "webrtc", video: { contentType: "video/H264", width: v.frameWidth,
+        height: v.frameHeight, bitrate: 10000000, framerate: 60 } })
+        .then(i => { hwGuess = i.supported ? !!i.powerEfficient : "?"; }).catch(() => {});
+    }
+    if (hwGuess === true || hwGuess === false) hwFlag = hwGuess;
+  }
+  const hw = hwFlag === true ? "materiel (GPU)" : hwFlag === false ? "LOGICIEL (processeur)" : "inconnu";
+  window.lastStats = { fps: recv / dt, jb: jb, dec: dec, proc: proc, disp: disp, lost: v.packetsLost || 0,
+                       dropped: v.framesDropped || 0, w: v.frameWidth, h: v.frameHeight,
+                       gapMin: regMin, gapAvg: regAvg, gapMax: regMax, doubled: doubled, skipped: skipped, hz: hz,
+                       hardware: hwFlag, decoder: v.decoderImplementation, reserveTarget: parseFloat(OPT_JBT) || 0,
+                       audioKbps: aStat.kbps, audioJb: aStat.jb, muted: muted };
+  if (window.pywebview && window.pywebview.api && window.pywebview.api.report) window.pywebview.api.report(window.lastStats);
+  prev = v;
+  const rtt = pair && pair.currentRoundTripTime !== undefined ? (pair.currentRoundTripTime * 1000).toFixed(1) + " ms" : "?";
+  const bad = lost > 0 || dropped > 0 || doubled >= 3 || skipped >= 3 || hwFlag === false;
+  show(
+    "image    " + (v.frameWidth || "?") + "x" + (v.frameHeight || "?") + "  " + (recv / dt).toFixed(0) + " i/s  " + (kbits / 1000).toFixed(1) + " Mbit/s\n" +
+    "recues   " + (v.framesReceived || 0) + "  (+" + recv + ")   perdues/jetees " + (v.framesDropped || 0) + " (+" + dropped + ")\n" +
+    "paquets perdus  " + (v.packetsLost || 0) + " (+" + lost + ")\n" +
+    "reserve  " + jb.toFixed(1) + " ms   decodage " + dec.toFixed(1) + " ms   ping " + rtt + "\n" +
+    "reception->decodee " + proc.toFixed(1) + " ms   reception->ecran " + (disp ? disp.toFixed(1) + " ms" : "?") + "\n" +
+    "regularite  ecart entre images affichees " + regMin.toFixed(1) + " / " + regAvg.toFixed(1) + " / " + regMax.toFixed(1) +
+      " ms (min/moy/max)\n" +
+    "            doublees " + doubled.toFixed(0) + "/s   sautees " + skipped.toFixed(0) + "/s   ecran " + hz.toFixed(0) + " Hz\n" +
+    "decodage " + hw + (v.decoderImplementation ? "  (" + v.decoderImplementation + ")" : "") + "\n" +
+    (URL_AUDIO ? aText + "\n" : "") +
+    "depuis   " + ((performance.now() - startedAt) / 1000).toFixed(0) + " s",
+    bad);
+}, 1000);
+
+// clavier : un clic dans l'image donne le clavier a la fenetre (ouverte sans le prendre), puis
+// F11 = plein ecran <-> fenetre, Echap = sortir du plein ecran
+video.addEventListener("mousedown", () => {
+  if (window.pywebview && window.pywebview.api) window.pywebview.api.take_keyboard();
+});
+document.addEventListener("keydown", ev => {
+  const api = window.pywebview && window.pywebview.api;
+  if (!api) return;
+  if (ev.key === "F11") { ev.preventDefault(); if (!ev.repeat) api.toggle_fullscreen(); }
+  else if (ev.key === "Escape") { ev.preventDefault(); api.exit_fullscreen(); }
+});
+
+document.getElementById("close").addEventListener("click", () => {
+  if (window.pywebview && window.pywebview.api) window.pywebview.api.close();
+  else window.close();
+});
+
+// ---- son ----
+const audio = document.getElementById("a");
+const soundBtn = document.getElementById("sound");
+let apc = null, aSession = null, aTimer = null, aPrev = null, aText = "son      en attente de l'hote", muted = false;
+let aStat = { kbps: null, jb: null };
+function setMuted(m) {
+  muted = !!m; audio.muted = muted;
+  soundBtn.textContent = muted ? "Son : coupe" : "Son : actif";
+  soundBtn.className = muted ? "off" : "";
+  if (!muted && audio.srcObject) audio.play().catch(() => {});
+}
+function aRetry(why) {
+  aText = "son      " + why;
+  if (apc) { try { apc.close(); } catch (e) {} apc = null; }
+  if (aSession) { fetch(aSession, { method: "DELETE" }).catch(() => {}); aSession = null; }
+  clearTimeout(aTimer);
+  aTimer = setTimeout(connectAudio, 3000);
+}
+async function connectAudio() {
+  aPrev = null;
+  apc = new RTCPeerConnection();
+  const me = apc;
+  apc.addTransceiver("audio", { direction: "recvonly" });
+  apc.ontrack = ev => { audio.srcObject = ev.streams[0] || new MediaStream([ev.track]); audio.muted = muted;
+                        audio.play().catch(() => {}); };
+  apc.onconnectionstatechange = () => {
+    if (me !== apc) return;
+    if (["failed", "disconnected", "closed"].includes(apc.connectionState)) aRetry("coupe (" + apc.connectionState + "), nouvel essai");
+  };
+  try {
+    await apc.setLocalDescription(await apc.createOffer());
+    await new Promise(res => {
+      if (apc.iceGatheringState === "complete") return res();
+      const t = setTimeout(res, 1000);
+      apc.addEventListener("icegatheringstatechange", () => { if (apc.iceGatheringState === "complete") { clearTimeout(t); res(); } });
+    });
+    const resp = await fetch(URL_AUDIO, { method: "POST", headers: { "Content-Type": "application/sdp" }, body: apc.localDescription.sdp });
+    const text = await resp.text();
+    if (resp.status !== 201 && resp.status !== 200)
+      return aRetry(resp.status === 404 ? "pas encore envoye par l'hote" : "reponse " + resp.status);
+    aSession = resp.headers.get("Location");
+    await apc.setRemoteDescription({ type: "answer", sdp: text });
+    aText = "son      connexion...";
+  } catch (e) {
+    aRetry("erreur " + (e.name || "") + " " + e.message);
+  }
+}
+if (URL_AUDIO) {
+  soundBtn.hidden = false;
+  soundBtn.addEventListener("click", () => {
+    setMuted(!muted);
+    if (window.pywebview && window.pywebview.api) window.pywebview.api.set_muted(muted);
+  });
+  // la case « Son » du lanceur ami change le meme reglage : on le relit chaque seconde
+  setInterval(() => {
+    const api = window.pywebview && window.pywebview.api;
+    if (api && api.get_muted) api.get_muted().then(m => { if (!!m !== muted) setMuted(m); }).catch(() => {});
+  }, 1000);
+  window.addEventListener("pywebviewready", () => window.pywebview.api.get_muted().then(setMuted).catch(() => {}));
+  setInterval(async () => {
+    if (!apc || apc.connectionState !== "connected") return;
+    const stats = await apc.getStats();
+    let s = null;
+    stats.forEach(x => { if (x.type === "inbound-rtp" && x.kind === "audio") s = x; });
+    if (!s) return;
+    const p = aPrev || s;
+    const dt = Math.max(0.001, (s.timestamp - p.timestamp) / 1000);
+    const kbits = ((s.bytesReceived || 0) - (p.bytesReceived || 0)) * 8 / 1000 / dt;
+    const n = (s.jitterBufferEmittedCount || 0) - (p.jitterBufferEmittedCount || 0);
+    const jb = n > 0 ? ((s.jitterBufferDelay || 0) - (p.jitterBufferDelay || 0)) / n * 1000 : 0;
+    aPrev = s;
+    aText = "son      " + (muted ? "COUPE  " : "") + kbits.toFixed(0) + " kbit/s   reserve " + jb.toFixed(0) + " ms   paquets perdus " + (s.packetsLost || 0);
+    aStat = { kbps: kbits, jb: jb };
+  }, 1000);
+  connectAudio();
+}
+
+connect();
+</script>
+</body>
+</html>

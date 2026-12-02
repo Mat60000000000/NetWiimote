@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>NetWiimote - Mon profil (bêta)</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="beta-page">
+<main class="page" id="profile-root">
+<div class="title-row">
+  <h1>Mon profil <span class="small muted">(bêta)</span></h1>
+  <a href="friend.html" class="role-link" id="back-link">← Retour</a>
+</div>
+<p class="small muted" id="who-note">Quand tu as rejoint, ta couleur, ton symbole, ta photo et tes images « Partagée » sont envoyés à l'hôte. Les images « Privée » restent sur ce PC.</p>
+
+<section>
+  <h2>Aperçu</h2>
+  <p data-id="pseudo-row" class="pseudo-row hidden"><label class="small">Mon pseudo <input type="text" data-id="pseudo" maxlength="24" placeholder="ex. Sam"></label></p>
+  <div class="preview">
+    <img data-id="pv-photo" class="photo-round" alt="">
+    <span data-id="pv-wiimote"></span>
+    <span data-id="pv-symbol" class="sym"></span>
+    <span data-id="pv-text" class="muted"></span>
+  </div>
+</section>
+
+<section>
+  <h2>Photo de profil</h2>
+  <div class="profile-grid">
+    <div>
+      <div data-id="crop-area" class="crop-area hidden">
+        <div class="crop-box" data-id="crop-box"><canvas data-id="crop" width="256" height="256"></canvas></div>
+        <p class="small muted">Glisse l'image pour la décaler ; le rond est ce qui sera gardé.</p>
+        <label class="small zoom-row">Zoom <input type="range" data-id="zoom" min="100" max="400" value="100"></label>
+      </div>
+    </div>
+    <div>
+      <p><button data-id="photo-pick" type="button">Choisir une image…</button>
+        <input type="file" data-id="photo-file" accept="image/png,image/jpeg,image/webp" class="hidden"></p>
+      <p><button data-id="photo-save" class="primary" disabled>Enregistrer la photo</button></p>
+      <p><button data-id="photo-remove">Enlever ma photo</button></p>
+      <p class="small muted">PNG, JPEG ou WebP. Réduite à 128 px.</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>Couleur de ma Wiimote</h2>
+  <div class="palette" data-id="palette"></div>
+</section>
+
+<section>
+  <h2>Symbole</h2>
+  <div class="symbols" data-id="symbols"></div>
+  <p><button data-id="sym-pick">Ajouter mon image…</button>
+    <input type="file" data-id="sym-file" accept="image/png,image/jpeg,image/webp" class="hidden">
+    <span class="small muted">PNG, JPEG ou WebP, réduite en carré de 96 px. Clic droit sur une de tes images pour la supprimer.</span></p>
+</section>
+
+<section>
+  <h2>Dernière réponse</h2>
+  <p data-id="last-reply" class="small">-</p>
+  <p data-id="net-status" class="small"></p>
+</section>
+</main>
+<script src="profil.js"></script>
+<script>
+// page profil.html (ami) ou profil.html?qui=hote (hôte)
+window.addEventListener("pywebviewready", () => {
+  const who = new URLSearchParams(location.search).get("qui") === "hote" ? "host" : "friend";
+  if (who === "host") {
+    document.getElementById("back-link").href = "index.html";
+    document.getElementById("who-note").textContent = "Ta couleur, ton symbole, ta photo et tes images « Partagée » sont transmis aux amis en mode bêta ; "
+      + "les images « Privée » restent sur ce PC. Une couleur n'est prise que par un seul joueur.";
+    document.title = "NetWiimote - Mon profil d'hôte (bêta)";
+  }
+  NWProfile.mount(document.getElementById("profile-root"), who);
+});
+</script>
+</body>
+</html>

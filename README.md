@@ -1,0 +1,176 @@
+# NetWiimote
+
+**Jouer à plusieurs, à distance, à des jeux Wii U, avec de vraies Wiimotes.**
+
+Un joueur (l'**hôte**) fait tourner le jeu sur son PC avec une version modifiée de l'émulateur Cemu.
+Ses amis jouent depuis chez eux avec leur propre Wiimote, branchée sur leur propre PC : pour le jeu,
+c'est comme si toutes les Wiimotes étaient dans le salon de l'hôte. C'est l'idée du « netplay » de Dolphin,
+mais pour la Wii U.
+
+[capture : page hôte, avec deux amis connectés]
+
+> **Bêta.** NetWiimote est jeune : il a été testé jusqu'à **3 joueurs**. Des choses peuvent encore mal marcher.
+
+---
+
+## Ce que ça fait
+
+- Chaque ami utilise **sa vraie Wiimote** chez lui : boutons, secouements, inclinaison.
+- **MotionPlus** (gyroscope) : avec une Wiimote Plus ou l'accessoire MotionPlus, avec ou sans Nunchuk.
+- **Nunchuk** : stick et boutons C / Z.
+- **Pointeur** (viser l'écran) : avec une Dolphin Bar ou une barre de capteur.
+- **Vibrations** (bêta) : la Wiimote de l'ami vibre quand le jeu le demande (case « Vibrations » de l'hôte,
+  onglet Avancé).
+- **GamePad Wii U** : un joueur peut le remplacer par une manette avec gyroscope (Switch Pro, DualShock 4,
+  DualSense, Steam Controller…). Pour la recentrer, tiens le bouton Moins une seconde.
+- Un **lanceur** simple, pour l'hôte et pour les amis, avec un test qui dit ce qui manque.
+
+[capture : page ami]
+
+---
+
+## Ce qu'il te faut
+
+**Tout le monde**
+- Un PC sous **Windows 10 ou 11** (64 bits). NetWiimote ne marche que sous Windows.
+- Une **Wiimote**. Conseillé : une **Wiimote Plus** (« Wii MotionPlus INSIDE »), ou une Wiimote avec
+  l'accessoire MotionPlus. Sans MotionPlus, certains jeux (comme Nintendo Land) ne sont pas jouables.
+- Pour la connecter au PC : une **Dolphin Bar** (en **mode 4**), ou le **Bluetooth** du PC.
+- Pour viser l'écran : une Dolphin Bar ou une barre de capteur.
+- Facultatif : un Nunchuk.
+
+**L'hôte, en plus**
+- **Ses propres jeux Wii U et ses propres clés**, déjà installés dans Cemu.
+  **NetWiimote ne fournit ni jeux, ni clés, ni fichiers de console.**
+- Le Cemu modifié de NetWiimote utilise les mêmes jeux et les mêmes sauvegardes que ton Cemu habituel.
+
+**Si vos PC ne sont pas dans la même maison**
+- Un **réseau privé** entre l'hôte et les amis, par exemple **WireGuard**. NetWiimote ne crée pas ce réseau
+  lui-même : il faut le mettre en place avant. Dans la même maison (même box), rien de plus n'est nécessaire.
+
+---
+
+## Installation
+
+Il n'y a **qu'un seul installateur** pour l'hôte et pour les amis : `NetWiimote_Setup.exe`.
+Tu choisis ton rôle au premier lancement.
+
+### Si tu es l'hôte
+1. Télécharge `NetWiimote_Setup.exe` depuis la page **Releases**, puis lance-le.
+2. Le setup propose d'ajouter des outils facultatifs (pour la Steam Controller et pour la diffusion d'image).
+   Si tu ne sais pas, laisse le choix proposé.
+3. Ouvre **NetWiimote** et choisis **« Je suis l'hôte »**. Le guide teste ton PC et te dit ce qui manque.
+4. Windows peut demander d'autoriser NetWiimote dans le **pare-feu** : accepte. Sinon, utilise le bouton
+   **« Configurer le pare-feu »** du lanceur (onglet **Avancé**).
+5. **Une seule fois, à la main, dans Cemu** (le lanceur ne le fait pas pour toi) : ouvre **Cemu NetWiimote**
+   sans jeu, puis **Options → Réglages des manettes**. Pour chaque place d'ami (**Controller 2**, **Controller 3**…) :
+   type **« Wiimote »**, API **« Wiimote »**, puis la Wiimote réseau de cette place. Attention : la Wiimote réseau
+   du pont 0 s'appelle « Controller 1 » dans la liste de Cemu, celle du pont 1 « Controller 2 », etc.
+   Coche **MotionPlus** et mets l'extension sur **« Auto »**. Cemu enregistre en fermant la fenêtre.
+6. Donne à tes amis **l'adresse** de ton PC, le **code de session** affiché par le lanceur, et le **numéro de pont**
+   de leur place.
+7. Lance ton jeu. Ensuite, le lanceur montre qui est à quelle place. Tu peux échanger deux joueurs
+   (**« Changer de numéro »**) ou **« Donner le GamePad »** sans rouvrir les réglages de Cemu.
+   *(Bêta : l'hôte peut aussi proposer tout seul à chaque ami le premier pont libre.)*
+
+[capture : guide de premier lancement, choix du rôle]
+
+### Si tu es un ami
+1. Télécharge `NetWiimote_Setup.exe` depuis la page **Releases**, puis lance-le.
+2. Ouvre **NetWiimote** et choisis **« Je rejoins un ami »**.
+3. Tape l'**adresse de l'hôte**, ton **pseudo** et le **code de session** que l'hôte t'a donnés.
+4. Dans **« Premier numéro de pont »** (onglet **Ma partie**, partie **Wiimotes**), mets le numéro que l'hôte t'a donné.
+5. Branche ta Dolphin Bar (mode 4) ou connecte ta Wiimote en Bluetooth.
+6. Clique sur **« Tester ma connexion et mon PC »**, puis sur **« Rejoindre »**.
+
+[capture : test de l'ami]
+
+---
+
+## Windows ou l'antivirus affiche un avertissement : c'est normal
+
+NetWiimote est un **nouveau programme, sans signature payante de Microsoft**. Windows le montre donc comme
+« inconnu » la première fois.
+
+- **SmartScreen** (« Windows a protégé votre ordinateur ») : clique sur **« Informations complémentaires »**,
+  puis sur **« Exécuter quand même »**.
+  Si ton PC n'est pas connecté à Internet à ce moment-là, Windows peut afficher une traduction bizarre :
+  le bouton peut s'appeler **« Course »**. C'est le même bouton.
+- **Antivirus** : certains peuvent signaler à tort un nouveau programme non signé.
+
+[capture : fenêtre SmartScreen]
+
+**Pour vérifier que ton fichier est bien l'original** : la page de la Release indique son **SHA-256**
+(une sorte d'empreinte digitale du fichier). Dans le dossier du fichier, tape dans PowerShell :
+
+```
+Get-FileHash .\NetWiimote_Setup.exe -Algorithm SHA256
+```
+
+Le résultat doit être **exactement** celui de la page de la Release. Sinon, ne lance pas le fichier.
+
+---
+
+## Mises à jour
+
+Quand l'hôte a une version plus récente, le lanceur de l'ami propose **« Mettre à jour »** en un clic.
+Tes réglages sont gardés, et l'ancienne version est conservée au cas où la nouvelle ne démarre pas.
+
+*À venir :* les **mises à jour signées**. Chaque version officielle portera un cachet que seul l'auteur peut
+poser, et le lanceur vérifiera ce cachet avant d'installer.
+
+---
+
+## Limites (honnêtement)
+
+- **Bêta** : testé jusqu'à **3 joueurs** ; non testé à 4 joueurs ou plus.
+- **Windows seulement.**
+- **À distance** : il faut un réseau privé (par exemple WireGuard) entre l'hôte et les amis.
+- *À venir :* recentrer une manette avec le bouton **Share**, **lancer NetWiimote au démarrage de Windows**,
+  **vérifier les mises à jour au démarrage**.
+
+---
+
+## Aide
+
+Quelque chose ne marche pas ?
+
+1. Fais le test :
+   - **ami** : bouton **« Tester ma connexion et mon PC »** ;
+   - **hôte** : le test du premier lancement, ou plus tard **« Refaire le test »** (onglet **Avancé**, section
+     « Premier lancement guidé (bêta) », visible quand la bêta est activée).
+2. Clique sur **« Copier le rapport »**.
+3. Colle ce rapport dans un message à l'hôte, ou sur le Discord (lien plus bas).
+
+> **Attention, le rapport n'est pas anonyme.** Il peut contenir **l'adresse de l'hôte et celle de ton PC**, et
+> **ton nom de compte Windows** (dans les chemins de fichiers, par exemple `C:\Users\<ton nom>\...`).
+> Avant de le coller dans un endroit public (Discord, forum), **remplace ces informations** par `xxx`.
+
+[capture : bouton « Copier le rapport »]
+
+---
+
+## Licence et crédits
+
+- NetWiimote est sous licence **Mozilla Public License 2.0 (MPL 2.0)** : voir le fichier `LICENSE`.
+- NetWiimote utilise et fournit d'autres logiciels libres (Cemu, Python, pywebview, hidapi…), et le setup peut
+  télécharger sc2dsu, FFmpeg et MediaMTX depuis leur source officielle. La liste complète, avec chaque licence,
+  est dans **`LICENCES_TIERCES.txt`**.
+- **Cemu modifié** : Cemu est sous licence MPL 2.0. Le code de la version modifiée est ici :
+  https://github.com/Mat60000000000/Cemu (branche `motionplus-netwiimote`).
+  La liste des fichiers modifiés est dans `cemu\SOURCE.txt`, à côté de Cemu NetWiimote.
+- NetWiimote n'est lié ni à Nintendo ni à l'équipe de Cemu. Wii, Wii U, Wiimote et MotionPlus sont des marques
+  de Nintendo.
+
+---
+
+## Me suivre
+
+Créé par **Mat60**.
+
+- Discord : https://discord.gg/tudcxznUbJ
+- YouTube : https://www.youtube.com/@Mat60000
+- Twitch : https://www.twitch.tv/mat6000000000
+- TikTok : https://www.tiktok.com/@mat60000
+- Kick : https://kick.com/mat60000000000
+- Twitter / X : https://x.com/Mat6000000000

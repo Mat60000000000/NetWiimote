@@ -1,0 +1,232 @@
+"""Mise a jour en un clic, cote ami.
+
+L'hote annonce sa version dans chaque reponse du canal des roles ("update" : version, id, size, sha256, protocol,
+min_protocol). Si l'id differe du notre : bandeau « Mise a jour disponible ». Au clic (Updater.start) :
+  1. telechargement chez l'hote : GET http://<hote>:26792/update/zip?code=<code de session> (amis admis seulement) ;
+  2. taille et SHA-256 verifies, extraction dans <lanceur>/maj_tmp (aucun chemin hors de ce dossier), fichiers
+     essentiels presents, empreinte du contenu = celle annoncee ;
+  3. « Quitter » propre (ponts, recherche, agent DSU, fenetres : fonction stop donnee par Friend) ;
+  4. update_apply.py copie HORS du dossier du lanceur (dossier temporaire) et lance a part, avec un plan.json ;
+  5. le lanceur se ferme (fonction exit donnee par l'application) ; update_apply.py remplace les fichiers, garde
+     config/, une seule ancienne_version, et relance (INSTALLER_ET_JOUER.bat si requirements.txt a change).
+Au demarrage, la nouvelle version ecrit config/maj_ok.json (mark_started) : update_apply.py sait qu'elle demarre."""
+import hashlib
+import http.client
+import io
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+import zipfile
+
+from . import update_pack
+from . import procs
+
+PORT = 26792
+TMP = "maj_tmp"
+DETACHED = 0x00000008 | 0x00000200 | 0x01000000      # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP | BREAKAWAY_FROM_JOB
+START_TIMEOUT = 45          # la nouvelle version doit demarrer en 45 s (300 s par INSTALLER_ET_JOUER.bat)
+INSTALLER_TIMEOUT = 300
+
+
+def local_info(root):
+    return {"version": update_pack.read_version(root) or "de developpement", "id": update_pack.content_id(root)}
+
+
+def mark_started(root, config_dir):
+    """Appele au demarrage du lanceur : « cette version demarre » (lu par update_apply.py)."""
+    try:
+        os.makedirs(config_dir, exist_ok=True)
+        with open(os.path.join(config_dir, "maj_ok.json"), "w", encoding="utf-8") as f:
+            json.dump({"id": update_pack.content_id(root), "pid": os.getpid(), "time": time.strftime("%H:%M:%S")}, f)
+    except OSError:
+        pass
+
+
+def last_result(config_dir):
+    try:
+        with open(os.path.join(config_dir, "mise_a_jour.json"), encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return None
+
+
+def log_tail(config_dir, n=12):
+    try:
+        with open(os.path.join(config_dir, "mise_a_jour.txt"), encoding="utf-8") as f:
+            return [l.rstrip() for l in f.readlines()[-n:]]
+    except OSError:
+        return []
+
+
+def safe_extract(data, dest):
+    """Extrait le zip dans dest/<DOSSIER> ; refuse tout chemin absolu ou qui sortirait de dest. Renvoie la racine."""
+    shutil.rmtree(dest, ignore_errors=True)
+    os.makedirs(dest)
+    root_abs = os.path.abspath(dest)
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
+        for info in z.infolist():
+            name = info.filename
+            if name.startswith(("/", "\\")) or ":" in name or ".." in name.replace("\\", "/").split("/"):
+                raise ValueError("chemin refuse dans le zip : %s" % name)
+            if not name.startswith(update_pack.DOSSIER + "/"):
+                raise ValueError("fichier hors du dossier %s : %s" % (update_pack.DOSSIER, name))
+            target = os.path.abspath(os.path.join(dest, *name.split("/")))
+            if not target.startswith(root_abs + os.sep):
+                raise ValueError("chemin refuse dans le zip : %s" % name)
+            if name.endswith("/"):
+                os.makedirs(target, exist_ok=True)
+                continue
+            os.makedirs(os.path.dirname(target), exist_ok=True)
+            with z.open(info) as src, open(target, "wb") as out:
+                shutil.copyfileobj(src, out)
+    return os.path.join(dest, update_pack.DOSSIER)
+
+
+class Updater:
+    def __init__(self, root, config_dir):
+        self.root = os.path.abspath(root)
+        self.config_dir = config_dir
+        self._lock = threading.Lock()
+        self._busy = False
+        self._status = None              # {"level", "text"} de la mise a jour en cours / ratee
+        self._local = None
+        self.timeout = 20.0
+        self.relaunch_cmd = None         # tests : commande de relance imposee (sinon le .bat du lanceur)
+        self.start_timeout = None
+
+    def local(self):
+        with self._lock:
+            if self._local is None:
+                self._local = local_info(self.root)
+            return dict(self._local)
+
+    def state(self, host_info, refused_mandatory=False):
+        local = self.local()
+        available = bool(host_info and host_info.get("id") and host_info["id"] != local["id"])
+        mandatory = bool(available and (refused_mandatory or update_pack.PROTOCOL < int(host_info.get("min_protocol") or 1)))
+        with self._lock:
+            busy, status = self._busy, self._status
+        return {"local": local, "host": host_info, "available": available, "mandatory": mandatory,
+                "busy": busy, "status": status, "last": last_result(self.config_dir),
+                "log": log_tail(self.config_dir)}
+
+    def _set(self, level, text):
+        with self._lock:
+            self._status = {"level": level, "text": text}
+
+    def start(self, host, code, host_info, stop_fn, exit_fn):
+        """Lance la mise a jour (fil a part). stop_fn() : Quitter propre et attente ; exit_fn() : ferme le lanceur."""
+        with self._lock:
+            if self._busy:
+                return {"ok": True, "message": "mise a jour deja en cours"}
+            if not host_info or not host_info.get("id"):
+                return {"ok": False, "message": "version de l'hote inconnue : rejoins d'abord l'hote"}
+            self._busy = True
+            self._status = {"level": "wait", "text": "telechargement de la version %s..." % host_info.get("version")}
+        threading.Thread(target=self._run, args=(host, code, host_info, stop_fn, exit_fn), daemon=True).start()
+        return {"ok": True, "message": "mise a jour en cours..."}
+
+    def _fail(self, text):
+        self._set("error", "mise a jour impossible : %s (ta version actuelle continue de marcher)" % text)
+        with self._lock:
+            self._busy = False
+        try:
+            with open(os.path.join(self.config_dir, "mise_a_jour.txt"), "a", encoding="utf-8") as f:
+                f.write("%s  ECHEC avant remplacement : %s\n" % (time.strftime("%Y-%m-%d %H:%M:%S"), text))
+        except OSError:
+            pass
+
+    def download(self, host, code, host_info):
+        url = "http://%s:%d/update/zip?%s" % (host, PORT, urllib.parse.urlencode({"code": code or ""}))
+        with urllib.request.urlopen(url, timeout=self.timeout) as r:
+            data = r.read(int(host_info["size"]) + 1)
+        if len(data) != int(host_info["size"]):
+            raise ValueError("telechargement incomplet (%d octets sur %d) : connexion coupee ?" % (len(data), host_info["size"]))
+        if hashlib.sha256(data).hexdigest() != host_info["sha256"]:
+            raise ValueError("fichier abime (SHA-256 different de celui annonce par l'hote)")
+        return data
+
+    def _run(self, host, code, host_info, stop_fn, exit_fn):
+        try:
+            data = self.download(host, code, host_info)
+        except urllib.error.HTTPError as e:
+            return self._fail("l'hote refuse (%d) : code de session juste ?" % e.code)
+        except http.client.HTTPException as e:
+            return self._fail("telechargement interrompu (%s) : connexion coupee ?" % e.__class__.__name__)
+        except (OSError, ValueError) as e:
+            return self._fail(str(e))
+        self._set("wait", "verification de la nouvelle version...")
+        try:
+            new_root = safe_extract(data, os.path.join(self.root, TMP))
+            missing = [r for r in update_pack.REQUIRED if not os.path.isfile(os.path.join(new_root, *r.split("/")))]
+            if missing:
+                raise ValueError("fichiers manquants : %s" % ", ".join(missing))
+            got = update_pack.content_id(new_root)
+            if got != host_info["id"]:
+                raise ValueError("contenu inattendu (empreinte %s au lieu de %s)" % (got, host_info["id"]))
+        except (OSError, ValueError, zipfile.BadZipFile) as e:
+            shutil.rmtree(os.path.join(self.root, TMP), ignore_errors=True)
+            return self._fail(str(e))
+        # dependances : si requirements.txt change, la relance passe par l'installateur (qui installe ce qui manque)
+        def read(p):
+            try:
+                with open(p, "rb") as f:
+                    return f.read()
+            except OSError:
+                return b""
+        reqs_changed = read(os.path.join(self.root, "requirements.txt")) != read(os.path.join(new_root, "requirements.txt"))
+        bat = "INSTALLER_ET_JOUER.bat" if reqs_changed else "lancer_launcher.bat"
+        self._set("wait", "fermeture propre des manettes avant le remplacement...")
+        try:
+            stop_fn()
+        except Exception:
+            pass
+        tmp = tempfile.mkdtemp(prefix="netwiimote_maj_")
+        script = os.path.join(tmp, "update_apply.py")
+        shutil.copy2(os.path.join(new_root, "update_apply.py"), script)    # le script de la NOUVELLE version, hors du lanceur
+        plan = {"pid": os.getpid(), "install": self.root, "new": new_root, "expected_id": host_info["id"],
+                "from_id": self.local()["id"], "from_version": self.local()["version"], "to_version": host_info.get("version"),
+                "relaunch": self.relaunch_cmd or ["cmd", "/c", "start", "", "/D", self.root, "cmd", "/c", os.path.join(self.root, bat)],
+                "start_timeout": self.start_timeout or (INSTALLER_TIMEOUT if reqs_changed else START_TIMEOUT),
+                "update_pack": os.path.join(new_root, "engine", "update_pack.py"), "requirements_changed": reqs_changed,
+                "bat": bat}
+        plan_path = os.path.join(tmp, "plan.json")
+        with open(plan_path, "w", encoding="utf-8") as f:
+            json.dump(plan, f, ensure_ascii=False, indent=2)
+        try:
+            spawn_detached([sys.executable, script, plan_path], tmp)
+        except OSError as e:
+            return self._fail("script de remplacement impossible a lancer : %s" % e)
+        self._set("wait", "remplacement des fichiers puis relance%s..." % (
+            " par INSTALLER_ET_JOUER.bat (nouvelles dependances)" if reqs_changed else ""))
+        time.sleep(0.5)
+        exit_fn()
+
+
+def spawn_detached(cmd, cwd):
+    """Processus qui survit a la fermeture du lanceur (hors de la tache de py.exe). Repli : creation par WMI."""
+    try:
+        subprocess.Popen(cmd, cwd=cwd, creationflags=DETACHED, close_fds=True, stdin=subprocess.DEVNULL,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return
+    except OSError:
+        pass                                   # la tache interdit d'en sortir : WMI cree le processus a part
+    line = subprocess.list2cmdline(cmd)
+    ps = ("$r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{CommandLine=%s; "
+          "CurrentDirectory=%s}; exit $r.ReturnValue") % (ps_quote(line), ps_quote(cwd))
+    r = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", ps], capture_output=True,
+                       creationflags=procs.NO_WINDOW, timeout=30)
+    if r.returncode != 0:
+        raise OSError("creation du processus refusee (%d)" % r.returncode)
+
+
+def ps_quote(s):
+    return "'" + str(s).replace("'", "''") + "'"

@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>NetWiimote - Session</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="page">
+<h1>Session</h1>
+<p class="muted">Choisis ton rôle. Le lanceur s'en souviendra la prochaine fois (tu pourras changer avec « Changer de rôle »).</p>
+
+<div class="roles">
+  <section class="role">
+    <h2>Je suis l'hôte</h2>
+    <p class="small">Cemu tourne sur ce PC. Tu gères les joueurs et le relais de la manette de ton ami.</p>
+    <button class="primary" id="host-btn">Je suis l'hôte</button>
+  </section>
+  <section class="role">
+    <h2>Je rejoins un ami</h2>
+    <p class="small">Tu joues chez un ami avec ta Steam Controller (GamePad) et/ou des Wiimotes.</p>
+    <button class="primary" id="friend-btn">Je rejoins un ami</button>
+  </section>
+</div>
+<p id="last-reply" class="small"></p>
+</main>
+
+<script>
+async function choose(role, page) {
+  const r = await window.pywebview.api.set_role(role);
+  if (!r.ok) { const p = document.getElementById("last-reply"); p.textContent = r.message; p.className = "small error"; }
+  location.href = page;
+}
+window.addEventListener("pywebviewready", () => {
+  document.getElementById("host-btn").addEventListener("click", () => choose("host", "index.html"));
+  document.getElementById("friend-btn").addEventListener("click", () => choose("friend", "friend.html"));
+});
+</script>
+</body>
+</html>

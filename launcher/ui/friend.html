@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>NetWiimote - Rejoindre</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="page">
+<div class="title-row">
+  <h1>Session &mdash; rejoindre un ami</h1>
+  <span><a href="mon_materiel.html" class="role-link beta-only" style="margin-right:14px">Mon matériel</a>
+  <a href="profil.html" class="role-link beta-only" style="margin-right:14px">Mon profil (bêta)</a>
+  <a href="start.html" class="role-link">Changer de rôle</a></span>
+</div>
+
+<section id="update-box" class="hidden" data-tab="game" data-order="top">
+  <h2>Mise à jour disponible</h2>
+  <p id="update-text"></p>
+  <p><button id="update-btn" class="primary">Mettre à jour</button> <span id="update-status" class="small"></span></p>
+</section>
+
+<section data-tab="game" data-order="top">
+  <h2>Rejoindre</h2>
+  <div class="form-row">
+    <label>Adresse de l'hôte<input type="text" id="host" placeholder="ex. 192.168.1.20"></label>
+    <label>Ton pseudo<input type="text" id="pseudo" maxlength="24" placeholder="ex. Sam"></label>
+    <label>Code de session<input type="text" id="code" maxlength="8" inputmode="numeric" placeholder="ex. 123 456"></label>
+  </div>
+  <p><button id="join-btn" class="primary">Rejoindre</button> <button id="code-btn" class="primary hidden">Rejoindre avec ce code</button>
+    <span id="phase-text" class="muted"></span></p>
+  <p id="python-line" class="small"></p>
+</section>
+
+<section data-tab="adv">
+  <h2>Tester ma connexion et mon PC</h2>
+  <p class="small muted">En un clic (environ 20 s) : l'hôte répond-il, ton code est-il bon, ping, perte de paquets,
+    débit et qualité TV conseillée, carte graphique, écran, décodage vidéo, Python, Wiimote, Steam Controller.
+    Le rapport ne contient ni ton code ni tes clés.</p>
+  <p class="small error">⚠ Le test de débit envoie des données pendant 3 s : il est sauté si quelqu'un regarde la
+    diffusion (elle saccaderait). <span id="test-when">Lance-le plutôt avant la partie.</span></p>
+  <p><button id="test-btn">Tester ma connexion et mon PC</button> <button id="copy-btn" class="hidden">Copier le rapport</button>
+    <span id="test-status" class="small muted"></span></p>
+  <div id="test-lines"></div>
+  <details id="test-raw-box" class="hidden"><summary class="small">Texte du rapport</summary><pre id="test-raw" class="small"></pre></details>
+</section>
+
+<section data-tab="adv">
+  <h2>Steam Controller (GamePad)</h2>
+  <p><label class="check"><input type="checkbox" id="use-steam"> Utiliser ma Steam Controller</label></p>
+  <p><span class="dot" id="sc2-dot"></span> <span class="lbl">sc2dsu</span> <span id="sc2-text">-</span></p>
+  <p><span class="dot" id="pad-dot"></span> <span class="lbl">Manette</span> <span id="pad-text">-</span></p>
+  <p><span class="dot" id="agent-dot"></span> <span class="lbl">Agent DSU</span> <span id="agent-text">-</span></p>
+</section>
+
+<section data-tab="game">
+  <h2>Image et son (TV ou GamePad)</h2>
+  <p><span class="dot" id="roles-dot"></span> <span class="lbl">Hôte</span> <span id="roles-text">-</span></p>
+  <p><span class="dot" id="holder-dot"></span> <span class="lbl">GamePad</span> <span id="holder-text">-</span></p>
+  <p><span class="dot" id="gpwin-dot"></span> <span class="lbl">Fenêtre</span> <span id="gpwin-text">-</span>
+     <button id="gpwin-open" class="hidden">Ouvrir la fenêtre</button>
+     <button id="gpwin-close" class="hidden">Fermer la fenêtre</button></p>
+  <div class="form-row">
+    <label>Je regarde
+      <select id="view-mode">
+        <option value="auto">Auto : le GamePad si je l'ai, sinon la TV</option>
+        <option value="tv">Toujours la TV</option>
+        <option value="gamepad">Seulement le GamePad</option>
+      </select>
+    </label>
+    <label>Affichage
+      <select id="gp-display">
+        <option value="0">fenêtre normale</option>
+        <option value="1">plein écran sur l'écran 1 (principal)</option>
+        <option value="2">plein écran sur l'écran 2</option>
+        <option value="3">plein écran sur l'écran 3</option>
+      </select>
+    </label>
+  </div>
+  <div class="form-row">
+    <label>Ma qualité TV <select id="q-tv"></select></label>
+    <label>Ma qualité GamePad <select id="q-gamepad"></select></label>
+  </div>
+  <p id="q-note" class="small muted"></p>
+  <p><label><input type="checkbox" id="gp-smooth"> Fluide : image plus régulière, environ 20 ms de retard en plus</label></p>
+  <p><label><input type="checkbox" id="gp-sound"> Son (aussi le bouton « Son » dans la fenêtre)</label></p>
+  <p id="players-line" class="small muted"></p>
+</section>
+
+<section data-tab="game">
+  <h2>Wiimotes</h2>
+  <div class="form-row">
+    <label>Premier numéro de pont<input type="number" id="first-slot" min="0" max="3" value="2"></label>
+    <button id="search-btn">Chercher les Wiimotes</button>
+    <label class="small"><input type="checkbox" id="auto-search"> Recherche automatique (décoche seulement pour un test)</label>
+  </div>
+  <p id="search-text" class="small"></p>
+  <div id="wiimote-list"></div>
+  <p id="wiimote-summary"></p>
+  <div id="bridge-list"></div>
+  <p id="bar-repair" class="small hidden"></p>
+</section>
+
+<section data-tab="adv">
+  <h2>Dernière réponse</h2>
+  <p id="last-reply" class="small">-</p>
+</section>
+
+<section data-tab="adv" class="beta-only">
+  <h2>Premier lancement guidé (bêta)</h2>
+  <p class="small muted">Rouvre le guide au test de ta connexion et de ton PC, avec des « Fais ceci » clairs. Ton rôle ne change pas.</p>
+  <p><button id="retest-guide-btn" onclick="location.href='bienvenue.html?refaire=1'">Refaire le test</button>
+    <button id="full-guide-btn" onclick="location.href='bienvenue.html?refaire=1&amp;complet=1'">Revoir tout le guide (essai)</button></p>
+</section>
+
+<section data-tab="adv" class="beta-only">
+  <h2>Guide du matériel (bêta)</h2>
+  <p class="small muted">Ce qu'il te faut, et pourquoi : Bluetooth, Wiimote avec MotionPlus, Nunchuk, manette avec gyroscope pour le GamePad, barre de capteur IR ou Dolphin Bar. Clique sur une image pour l'agrandir.</p>
+  <p><button id="guide-materiel-btn" onclick="location.href='materiel.html'">Ouvrir le guide du matériel</button></p>
+</section>
+
+<details data-tab="adv">
+  <summary class="small">Détails techniques (journal des programmes)</summary>
+  <pre id="raw" class="small"></pre>
+</details>
+</main>
+
+<footer class="about small muted">
+  <h3 class="small">À propos</h3>
+  <div id="about"><p>Créateur : Mat60</p></div>
+</footer>
+
+<script src="test_filtre.js"></script>
+<script src="friend.js"></script>
+<script src="about.js"></script>
+<script src="profil.js"></script>
+<script src="players_view.js"></script>
+<script src="tabs.js"></script>
+<script src="beta.js"></script>
+</body>
+</html>

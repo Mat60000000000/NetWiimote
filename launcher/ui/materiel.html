@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NetWiimote - Guide du matériel</title>
+<link rel="stylesheet" href="style.css">
+<style>
+/* Guide du materiel (beta) : page fixe reprise de la 1re maquette (Besoins.dc.html), couleurs de bienvenue.html */
+html:has(body.guide), body.guide { background: #0e141b; color: #e6edf3; }
+.guide .page { max-width: 1180px; padding: 24px 24px 40px; }
+.guide .top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+.guide .top .grow { flex: 1; }
+.guide .step-no { font-size: 13px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #8391a3; margin: 0; }
+.guide h1 { font-size: 26px; margin: 0 0 6px; }
+.guide .lead { font-size: 14px; color: #9aa7b8; margin: 0 0 18px; line-height: 1.5; }
+.guide button { border-radius: 10px; }
+.guide .must { display: flex; gap: 16px; align-items: center; background: #2A2210; border: 1px solid #F5B942; border-radius: 14px;
+  padding: 14px 18px; margin-bottom: 16px; }
+.guide .must svg { flex: none; }
+.guide .grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: stretch; }
+.guide .card { box-sizing: border-box; background: #151d27; border: 1px solid #243041; border-radius: 14px; padding: 14px; min-width: 0;
+  display: flex; flex-direction: column; gap: 12px; }
+.guide .c-wiimote { grid-column: 1; grid-row: 1 / span 2; }
+.guide .c-nunchuk { grid-column: 2; grid-row: 1; }
+.guide .c-gamepad { grid-column: 3; grid-row: 1; }
+.guide .c-viser { grid-column: 2 / span 2; grid-row: 2; }
+.guide .head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.guide .title { font-size: 16px; font-weight: 600; }
+.guide .tag { font-size: 11px; font-weight: 600; border-radius: 999px; padding: 3px 10px; white-space: nowrap; }
+.guide .tag.teal { color: #08251F; background: #3be0c0; }
+.guide .tag.amber { color: #33290F; background: #F5B942; }
+.guide .txt { font-size: 13px; color: #9aa7b8; line-height: 1.5; }
+.guide .must .txt { color: #c4cadb; margin-top: 4px; }
+.guide .games-label { font-size: 12px; font-weight: 600; color: #8391a3; margin-top: 2px; }
+.guide .games { display: flex; flex-wrap: wrap; gap: 6px; }
+.guide .games.col { flex-direction: column; align-items: flex-start; }
+.guide .game { font-size: 12px; color: #c4cadb; background: #0b1118; border: 1px solid #243041; border-radius: 6px; padding: 3px 8px; }
+.guide .game.more { color: #8391a3; border-style: dashed; border-color: #3A4152; }
+.guide .caption { font-size: 11px; color: #8391a3; line-height: 1.35; margin-top: -4px; }
+/* cadres blancs des photos : un clic agrandit toutes les photos du cadre */
+.guide .ph { display: flex; gap: 0; background: #FFFFFF; border-radius: 8px; overflow: hidden; cursor: zoom-in; }
+.guide .ph img { flex: 1; min-width: 0; width: 100%; height: 100%; object-fit: contain; display: block; padding: 4px; box-sizing: border-box; }
+.guide .ph.h330 { height: 330px; }
+.guide .ph.h190 { height: 190px; }
+.guide .ph.sq { aspect-ratio: 1 / 1; flex: 1; min-width: 0; }
+.guide .ph.nopad img { padding: 0; }
+.guide .pair { display: flex; gap: 8px; }
+.guide .pads { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 6px; height: 190px; }
+.guide .pads .ph { border-radius: 6px; }
+.guide .either { display: flex; gap: 14px; align-items: stretch; }
+.guide .either > .opt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.guide .or { flex: none; align-self: center; width: 36px; height: 36px; border-radius: 18px; background: #1b2531; border: 1px solid #3A4152;
+  display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; color: #e6edf3; }
+/* agrandissement par-dessus la page (la mise en page dessous ne bouge pas) */
+.zoom { position: fixed; inset: 0; z-index: 100; background: rgba(5, 8, 12, .88); display: flex; align-items: center; justify-content: center;
+  gap: 16px; padding: 56px 24px 24px; box-sizing: border-box; cursor: zoom-out; }
+.zoom.hidden { display: none; }
+.zoom img { max-width: min(90vw, 900px); max-height: calc(100vh - 90px); object-fit: contain; background: #FFFFFF; border-radius: 10px;
+  padding: 8px; box-sizing: border-box; cursor: default; min-width: 0; }
+.zoom.many img { max-width: calc((100vw - 80px) / var(--n, 2)); }
+.zoom .close { position: absolute; top: 12px; right: 16px; width: 40px; height: 40px; border-radius: 20px; border: 1px solid #3A4152;
+  background: #151d27; color: #e6edf3; font-size: 22px; line-height: 1; cursor: pointer; padding: 0; }
+@media (max-width: 860px) {
+  .guide .grid { grid-template-columns: minmax(0, 1fr); }
+  .guide .c-wiimote, .guide .c-nunchuk, .guide .c-gamepad, .guide .c-viser { grid-column: 1; grid-row: auto; }
+  .guide .ph.h330 { height: 260px; }
+}
+@media (max-width: 520px) {
+  .guide .either { flex-direction: column; }
+  .guide .or { align-self: center; }
+  .guide .must { flex-direction: column; align-items: flex-start; gap: 8px; }
+}
+</style>
+</head>
+<body class="guide">
+<main class="page">
+
+<div class="top">
+  <button id="back-btn">← Retour</button>
+  <span class="grow"></span>
+  <p class="step-no">Guide du matériel (bêta)</p>
+</div>
+<h1>Ce qu'il te faut, et pourquoi</h1>
+<p class="lead">Chaque pièce de matériel, ce qu'elle apporte et les jeux qu'elle débloque.</p>
+
+<div class="must">
+  <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#F5B942" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7l10 10-5 5V2l5 5L7 17"></path></svg>
+  <div>
+    <div class="head"><div class="title">Un Bluetooth sur le PC</div><span class="tag amber">Obligatoire</span></div>
+    <div class="txt">Le PC doit avoir le Bluetooth, intégré ou avec une clé Bluetooth USB, pour connecter la Wiimote. Seule exception : une Dolphin Bar permet de connecter la Wiimote sans Bluetooth sur le PC (uniquement pour les Wiimote : elle ne permet pas de connecter une autre manette, comme une manette PlayStation, ni de l'utiliser avec le capteur IR de la Dolphin Bar).</div>
+  </div>
+</div>
+
+<div class="grid">
+  <section class="card c-wiimote">
+    <div class="ph h330"><img src="materiel/wiimote_plus_blanche.jpg" alt="Wiimote Plus blanche"><img src="materiel/wiimote_plus_noire.jpg" alt="Wiimote Plus noire"></div>
+    <div class="pair">
+      <div class="ph sq"><img src="materiel/motionplus_accessoire.jpg" alt="Accessoire MotionPlus"></div>
+      <div class="ph sq"><img src="materiel/wiimote_avec_motionplus.jpg" alt="MotionPlus branché sur une Wiimote"></div>
+    </div>
+    <div class="caption">Accessoire MotionPlus, à brancher sur une Wiimote sans gyro</div>
+    <div class="head"><div class="title">Une Wiimote possédant le MotionPlus</div><span class="tag teal">Pour le gyro</span></div>
+    <div class="txt">Le gyroscope est dans le MotionPlus, intégré à la Wiimote Plus ou ajouté en accessoire. Sans lui, la manette sent l'inclinaison mais pas la rotation : certains jeux ne sont pas jouables, ceux qui exigent le MotionPlus.</div>
+    <div class="games-label">Exemples de jeux qui nécessitent le MotionPlus (la liste n'est pas complète) :</div>
+    <div class="games"><span class="game">Nintendo Land</span><span class="game">Wii Sports Club</span><span class="game">Mario &amp; Sonic aux JO d'hiver de Sotchi 2014</span><span class="game more">et d'autres…</span></div>
+  </section>
+
+  <section class="card c-nunchuk">
+    <div class="ph h190"><img src="materiel/nunchuk_blanc.jpg" alt="Nunchuk blanc"><img src="materiel/nunchuk_noir.jpg" alt="Nunchuk noir"></div>
+    <div class="head"><div class="title">Un Nunchuk</div><span class="tag amber">Selon le jeu</span></div>
+    <div class="txt">Il se branche sur la Wiimote et ajoute un stick et deux boutons, pour se déplacer pendant que l'autre main vise.</div>
+    <div class="games-label">Exemples de jeux qui utilisent le Nunchuk (la liste n'est pas complète) :</div>
+    <div class="games col"><span class="game">Metroid Blast</span><span class="game">Mario &amp; Sonic aux JO d'hiver de Sotchi 2014 (certains jeux)</span><span class="game">Wii Fit U</span><span class="game more">et d'autres…</span></div>
+  </section>
+
+  <section class="card c-gamepad">
+    <div class="pads">
+      <div class="ph"><img src="materiel/manette_switch_pro.jpg" alt="Manette Switch Pro"></div>
+      <div class="ph"><img src="materiel/manette_dualshock4.jpg" alt="Manette DualShock 4"></div>
+      <div class="ph"><img src="materiel/steam_deck.jpg" alt="Steam Deck"></div>
+      <div class="ph"><img src="materiel/manette_switch2_pro.jpg" alt="Manette Switch 2 Pro"></div>
+      <div class="ph"><img src="materiel/manette_dualsense.jpg" alt="Manette DualSense"></div>
+      <div class="ph"><img src="materiel/steam_controller_2.jpg" alt="Steam Controller 2"></div>
+    </div>
+    <div class="head"><div class="title">Une manette avec gyroscope pour le GamePad</div><span class="tag teal">Pour le GamePad</span></div>
+    <div class="txt">Un des joueurs tient le GamePad Wii U. N'importe quelle manette de cette liste qui possède un gyroscope peut le remplacer. Pour la recentrer, tiens le bouton Moins une seconde.</div>
+    <div class="games-label">Exemples de jeux (la liste n'est pas complète) :</div>
+    <div class="games col"><span class="game">Splatoon</span><span class="game">Battle Quest</span><span class="game">Jeux où un joueur utilise le GamePad</span><span class="game more">et d'autres…</span></div>
+  </section>
+
+  <section class="card c-viser">
+    <div class="head"><div class="title">Pour viser l'écran : l'un ou l'autre</div><span class="tag amber">Au choix</span></div>
+    <div class="txt">La Wiimote repère des points infrarouges pour savoir où elle vise. Il suffit de posséder une seule des deux options ci-dessous.</div>
+    <div class="either">
+      <div class="opt">
+        <div class="ph h190"><img src="materiel/barre_capteur_ir_usb.jpg" alt="Barre de capteur IR USB"></div>
+        <div class="title">Une barre de capteur IR USB</div>
+        <div class="txt">Elle se branche en USB et se pose en dessous ou au-dessus de l'écran. Elle sert seulement à viser : pour connecter la Wiimote, ton PC doit déjà avoir un Bluetooth, intégré ou en clé USB.</div>
+      </div>
+      <div class="or">OU</div>
+      <div class="opt">
+        <div class="ph h190 nopad"><img src="materiel/dolphin_bar.jpg" alt="Dolphin Bar"></div>
+        <div class="title">Une Dolphin Bar</div>
+        <div class="txt">Un accessoire tout-en-un : Bluetooth et points infrarouges intégrés. Elle connecte la Wiimote et sert de capteur IR en même temps, donc pas besoin de Bluetooth sur ton PC.</div>
+      </div>
+    </div>
+    <div class="games"><span class="game">Metroid Blast</span><span class="game">Mario Party 10</span><span class="game">Wii Party U</span></div>
+  </section>
+</div>
+</main>
+
+<div class="zoom hidden" id="zoom" role="dialog" aria-modal="true" aria-label="Image agrandie">
+  <button class="close" id="zoom-close" aria-label="Fermer">×</button>
+  <div id="zoom-imgs" style="display:contents"></div>
+</div>
+<script src="materiel.js"></script>
+</body>
+</html>

@@ -1,0 +1,65 @@
+# NetWiimote
+
+**Play Wii U games together, remotely, with real Wiimotes.**
+
+One player (the **host**) runs the game on a modified version of the Cemu emulator. Friends play from home,
+each with their own Wiimote on their own PC: to the game, every Wiimote is in the host's living room
+(like Dolphin netplay, for the Wii U). The launcher is in French for now.
+
+> **Beta.** Tested with up to **3 players**. Windows 10 / 11 (64-bit) only.
+
+[screenshot: host page]
+
+## What you need
+- A **Wiimote**. Recommended: a **Wiimote Plus** (MotionPlus inside) or a Wiimote with the MotionPlus accessory;
+  some games (e.g. Nintendo Land) need MotionPlus. Optional: Nunchuk.
+- A **Dolphin Bar** (in **mode 4**) or the PC's **Bluetooth**. A Dolphin Bar or sensor bar to point at the screen.
+- The host needs **their own Wii U games and keys** in Cemu. **NetWiimote provides no games, no keys and no
+  console files.**
+- Not in the same home? A **private network** between host and friends (for example **WireGuard**), set up beforehand.
+
+## Install
+One installer for everyone: `NetWiimote_Setup.exe` (from **Releases**). Choose your role on first launch.
+- **Host:** choose « Je suis l'hôte » and follow the guide. If Windows asks to allow NetWiimote through the
+  **firewall**, accept (or use « Configurer le pare-feu », tab « Avancé »). **Once, by hand in Cemu** (the launcher
+  does not do it): Options > input settings, for each friend's place (Controller 2, 3…) type « Wiimote », API
+  « Wiimote », and that place's network Wiimote (bridge 0 is listed as « Controller 1 », bridge 1 as « Controller 2 »…),
+  MotionPlus ticked, extension « Auto ». Give friends your address, the session code and their bridge number. The
+  launcher then shows who is where and can swap players (« Changer de numéro ») or hand over the GamePad (« Donner le
+  GamePad »). *(Beta: the host can offer each friend the first free bridge automatically.)*
+- **Friend:** choose « Je rejoins un ami », enter the host address, your nickname and the session code, set
+  « Premier numéro de pont » (tab « Ma partie ») to the number the host gave you, connect your Wiimote, click
+  « Tester ma connexion et mon PC », then « Rejoindre ».
+
+## Windows or antivirus warning
+NetWiimote is new and not code-signed. On **SmartScreen**, click **More info**, then **Run anyway** (when the PC is
+offline, the French button may be oddly translated as « Course »). Some antivirus programs may wrongly flag a new
+unsigned program. Check the file against the **SHA-256** shown on the Release page:
+
+```
+Get-FileHash .\NetWiimote_Setup.exe -Algorithm SHA256
+```
+
+## Updates
+Friends update in one click when the host has a newer version; settings and the previous version are kept.
+*Coming soon:* **signed updates** (the launcher checks the author's signature before installing).
+
+## Limits
+Beta, tested up to 3 players; not tested with 4 players or more. Windows only, private network needed for remote play.
+*Coming soon:* recenter with the **Share** button, start with Windows, check for updates at startup.
+
+## Help
+In the launcher, run the test, click **« Copier le rapport »** (copy report) and send it to the host or on Discord.
+**The report is not anonymous:** it may contain the host's and your PC's addresses and your Windows account name
+(in file paths). Replace them with `xxx` before posting it anywhere public.
+
+## License and credits
+NetWiimote: **Mozilla Public License 2.0** (`LICENSE`). Third-party software and licenses: **`LICENCES_TIERCES.txt`**.
+Modified Cemu (MPL 2.0) source: https://github.com/Mat60000000000/Cemu (branch `motionplus-netwiimote`);
+changed files listed in `cemu\SOURCE.txt`. Not affiliated with Nintendo or the Cemu team; Wii, Wii U, Wiimote and
+MotionPlus are Nintendo trademarks.
+
+## Links
+Made by **Mat60** — Discord https://discord.gg/tudcxznUbJ · YouTube https://www.youtube.com/@Mat60000 ·
+Twitch https://www.twitch.tv/mat6000000000 · TikTok https://www.tiktok.com/@mat60000 ·
+Kick https://kick.com/mat60000000000 · X https://x.com/Mat6000000000

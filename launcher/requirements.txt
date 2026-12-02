@@ -1,0 +1,2 @@
+pywebview
+# hidapi (Wiimotes) : installe tout seul par le lanceur quand on clique sur Rejoindre

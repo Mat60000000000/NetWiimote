@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>NetWiimote - Session (hote)</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="page">
+<div class="title-row">
+  <h1>Session &mdash; hôte</h1>
+  <span><a href="mon_materiel.html" class="role-link beta-only" style="margin-right:14px">Mon matériel</a>
+  <a href="profil.html?qui=hote" class="role-link beta-only" style="margin-right:14px">Mon profil (bêta)</a>
+  <a href="start.html" class="role-link">Changer de rôle</a></span>
+</div>
+<p id="other-host" class="error hidden"></p>
+
+<section data-tab="adv">
+  <h2>Code de session</h2>
+  <div class="game-row">
+    <span class="session-code" id="session-code">------</span>
+    <button id="new-code-btn">Nouveau code</button>
+  </div>
+  <p class="small muted">À donner à tes amis (Discord...). Sans ce code, ils ne peuvent ni envoyer leur manette DSU ni
+    regarder la diffusion. Un nouveau code renvoie tout le monde.</p>
+  <p><label><input type="checkbox" id="protect-wiimotes"> Protéger aussi les Wiimotes réseau (seuls les amis admis)</label>
+    <span id="protect-text" class="small muted"></span></p>
+  <p><span class="dot" id="admitted-dot"></span> Amis admis : <span id="admitted-text">aucun</span></p>
+  <p id="refused-text" class="small error"></p>
+</section>
+
+<section data-tab="game">
+  <h2>Joueurs dans la partie</h2>
+  <div class="game-row">
+    <span id="game-text">Aucun jeu</span>
+    <button id="close-game-btn" disabled>Fermer le jeu</button>
+    <button id="force-close-btn" class="hidden">Fermer quand même</button>
+  </div>
+  <p id="game-msg" class="small hidden"></p>
+  <p><span class="dot" id="cemu-dot"></span> <span id="cemu-text">-</span></p>
+  <table>
+    <thead><tr><th>N°</th><th>Pseudo</th><th>Manette</th><th>État</th><th>Actions</th></tr></thead>
+    <tbody id="players-body"></tbody>
+  </table>
+  <div id="others"></div>
+</section>
+
+<section id="stream-section" class="hidden" data-tab="adv">
+  <h2>Diffusion (TV et GamePad) <span class="small muted">— chaque ami choisit sa qualité, jusqu'au maximum réglé ici</span></h2>
+  <div class="game-row">
+    <button id="stream-btn" class="primary">Démarrer la diffusion</button>
+    <label class="small muted">Fenêtre GamePad sur l'écran
+      <select id="stream-monitor"></select>
+    </label>
+  </div>
+  <p><span class="dot" id="stream-tools-dot"></span> <span id="stream-tools-text">-</span></p>
+  <p><span class="dot" id="stream-server-dot"></span> Serveur : <span id="stream-server-text">-</span></p>
+  <div id="stream-screens"></div>
+  <p><span class="dot" id="roles-dot"></span> Lanceurs des amis : <span id="roles-text">-</span></p>
+  <p id="stream-notes" class="small muted"></p>
+</section>
+
+<section data-tab="adv">
+  <h2>Pare-feu de ce PC</h2>
+  <div class="game-row">
+    <button id="fw-configure-btn" class="primary">Configurer le pare-feu</button>
+    <button id="fw-scan-btn">Vérifier</button>
+    <span id="fw-busy" class="small muted"></span>
+  </div>
+  <p id="fw-note" class="small muted">Crée ou met à jour les règles du lanceur (réseau local et WireGuard
+    seulement). Windows demande une fois l'autorisation (fenêtre Oui / Non).</p>
+  <div id="fw-nets"></div>
+  <div id="fw-rules"></div>
+  <p id="fw-message" class="small"></p>
+  <h3 class="small">Anciennes règles à nettoyer</h3>
+  <p id="fw-clean-note" class="small muted"></p>
+  <div id="fw-candidates"></div>
+  <p><button id="fw-clean-btn">Supprimer les règles cochées</button></p>
+</section>
+
+<section data-tab="adv">
+  <h2>Mes manettes (sur ce PC)</h2>
+  <p><button id="local-btn" class="primary">Démarrer sc2dsu</button>
+     <button id="local-take-btn">Prendre le GamePad avec ma manette</button></p>
+  <p><span class="dot" id="local-sc2-dot"></span> sc2dsu : <span id="local-sc2-text">-</span></p>
+  <p><span class="dot" id="local-pad-dot"></span> Manette : <span id="local-pad-text">-</span></p>
+  <p class="small muted">Ta Steam Controller devient le joueur 1 (GamePad). « Donner le GamePad » à un ami le lui
+    rend. Les places 2 à 5 (Wiimote) viendront plus tard (changement de Cemu).</p>
+</section>
+
+<section data-tab="adv">
+  <h2>Relais manette de l'ami (DSU)</h2>
+  <p><button id="relay-btn" class="primary">Démarrer</button> <span id="relay-text">arrêté</span></p>
+  <p><span class="dot" id="agent-dot"></span> <span id="agent-text">Ami : -</span></p>
+  <p><span class="dot" id="relay-cemu-dot"></span> <span id="relay-cemu-text">Cemu (côté relais) : -</span></p>
+  <p class="small" id="relay-stats"></p>
+</section>
+
+<section data-tab="adv">
+  <h2>Dernière réponse</h2>
+  <p id="last-reply" class="small">-</p>
+</section>
+
+<section data-tab="adv" class="beta-only">
+  <h2>Premier lancement guidé (bêta)</h2>
+  <p class="small muted">Rouvre le guide au test de ton PC, avec des « Fais ceci » clairs. Ton rôle ne change pas.</p>
+  <p><button id="retest-guide-btn" onclick="location.href='bienvenue.html?refaire=1'">Refaire le test</button>
+    <button id="full-guide-btn" onclick="location.href='bienvenue.html?refaire=1&amp;complet=1'">Revoir tout le guide (essai)</button></p>
+</section>
+
+<section data-tab="adv" class="beta-only">
+  <h2>Guide du matériel (bêta)</h2>
+  <p class="small muted">Ce qu'il te faut, et pourquoi : Bluetooth, Wiimote avec MotionPlus, Nunchuk, manette avec gyroscope pour le GamePad, barre de capteur IR ou Dolphin Bar. Clique sur une image pour l'agrandir.</p>
+  <p><button id="guide-materiel-btn" onclick="location.href='materiel.html'">Ouvrir le guide du matériel</button></p>
+</section>
+
+<details data-tab="adv">
+  <summary class="small">Détails techniques (emplacements de Cemu)</summary>
+  <pre id="raw" class="small"></pre>
+</details>
+</main>
+
+<footer class="about small muted">
+  <h3 class="small">À propos</h3>
+  <div id="about"><p>Créateur : Mat60</p></div>
+</footer>
+
+<script src="app.js"></script>
+<script src="about.js"></script>
+<script src="profil.js"></script>
+<script src="players_view.js"></script>
+<script src="tabs.js"></script>
+<script src="beta.js"></script>
+</body>
+</html>

@@ -1,0 +1,32 @@
+# Jamais dans le depot : reglages, sorties, caches, cles
+config/
+**/config/
+installateur/sortie/
+installateur/travail/
+installateur/outils/
+installateur/bancs/
+sauvegardes/
+__pycache__/
+*.pyc
+*.pyo
+*.log
+*.bak
+*.avant*
+maquette*/
+historique_*.txt
+ancienne_version/
+maj_tmp/
+# dossiers ajoutes par le setup a cote du lanceur (seulement a la racine : engine/emulators/cemu/ est du code)
+/launcher/python/
+/launcher/sc2dsu/
+/launcher/tools/
+/launcher/cemu/
+# cles et secrets
+*.key
+*.pem
+*.pfx
+*.p12
+*.crt
+cle_privee*
+*.conf
+wg*.conf

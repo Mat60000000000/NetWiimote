@@ -1,0 +1,46 @@
+NetWiimote - licences et credits
+================================
+NetWiimote (ce lanceur) : Mozilla Public License 2.0 (MPL 2.0), voir le fichier LICENSE.
+Cree par Mat60.
+
+NetWiimote ne fournit ni jeux, ni cles, ni fichiers de console : chaque hote utilise les siens.
+
+Logiciels fournis avec NetWiimote
+---------------------------------
+- Cemu (emulateur Wii U), version modifiee pour NetWiimote (setup, dossier cemu\)
+  Licence : Mozilla Public License 2.0 (MPL 2.0)
+  https://github.com/cemu-project/Cemu
+  Fichiers modifies et lien vers leur code source : voir cemu\SOURCE.txt
+
+- Python 3.13 (version "embeddable", dossier python\ du setup)
+  Licence : Python Software Foundation License (PSF)
+  https://www.python.org/  -  https://docs.python.org/3/license.html
+
+Modules Python fournis (dossier python\Lib\site-packages, texte complet de chaque licence dans son dossier .dist-info)
+- pywebview 6.2.1 : licence BSD 3-Clause - https://github.com/r0x0r/pywebview
+- hidapi 0.15.0 (cython-hidapi) : licence BSD, choisie parmi ses licences (BSD, GPL v3, licence originale)
+  https://github.com/trezor/cython-hidapi
+- pythonnet 3.2.1 : licence MIT - https://github.com/pythonnet/pythonnet
+- clr_loader 0.3.1 : licence MIT - https://github.com/pythonnet/clr-loader
+- proxy_tools 0.1.0 : licence MIT - https://github.com/jtushman/proxy_tools
+- bottle 0.13.5 : licence MIT - https://bottlepy.org/
+- cffi 2.1.1 : licence MIT-0 - https://github.com/python-cffi/cffi
+- pycparser 3.12 : licence BSD 3-Clause - https://github.com/eliben/pycparser
+- typing_extensions 4.16.0 : licence PSF 2.0 - https://github.com/python/typing_extensions
+
+Logiciels TELECHARGES par le setup depuis leur source officielle (pas fournis par NetWiimote)
+--------------------------------------------------------------------------------------------
+- sc2dsu (Steam Controller vers manette DSU) : licence MIT
+  https://github.com/KillerPixelCrew/sc2dsu
+- FFmpeg (compilation "essentials" de gyan.dev) : licence GPL v3. Telecharge seulement si tu le choisis,
+  jamais fourni ni modifie par NetWiimote.
+  https://ffmpeg.org/  -  https://www.gyan.dev/ffmpeg/builds/
+- MediaMTX (serveur video) : licence MIT
+  https://github.com/bluenviron/mediamtx
+
+Outil de fabrication
+--------------------
+- Inno Setup (fabrique le setup NetWiimote_Setup.exe) : licence Inno Setup
+  https://jrsoftware.org/isinfo.php  -  https://jrsoftware.org/files/is/license.txt
+
+Merci a tous ces projets.

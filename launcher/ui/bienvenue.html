@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NetWiimote - Bienvenue</title>
+<link rel="stylesheet" href="style.css">
+<style>
+/* Premier lancement guide : couleurs et cartes des maquettes Main2.dc.html / Ami2.dc.html (cette page seulement) */
+html:has(body.welcome), body.welcome { background: #0e141b; color: #e6edf3; }
+.welcome .page { max-width: 680px; padding: 28px 24px 40px; }
+.welcome .step-no { font-size: 13px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #8391a3; margin: 0 0 6px; }
+.welcome h1 { font-size: 28px; margin: 0 0 6px; }
+.welcome .lead { font-size: 15px; color: #9aa7b8; margin: 0 0 20px; }
+.welcome .card { box-sizing: border-box; background: #151d27; border: 1px solid #243041; border-radius: 14px; padding: 18px; margin-bottom: 16px; }
+.welcome .roles { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 8px; }
+.welcome .role-card { flex: 1 1 240px; text-align: left; background: #151d27; border: 2px solid #243041; border-radius: 14px;
+  padding: 20px; display: flex; flex-direction: column; gap: 8px; color: #e6edf3; cursor: pointer; }
+.welcome .role-card:hover { border-color: #4a5b70; }
+.welcome .role-card[aria-pressed="true"] { border-color: #3be0c0; background: #1b2531; }
+.welcome .role-card .big { font-size: 20px; font-weight: 700; }
+.welcome .role-card .icon { font-size: 30px; line-height: 1; }
+.welcome .role-card .txt { font-size: 14px; color: #9aa7b8; }
+.welcome .fields { display: flex; flex-direction: column; gap: 14px; }
+.welcome .fields label { display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 600; color: #e6edf3; }
+.welcome .fields input[type=text] { width: 100%; font-size: 15px; padding: 9px 12px; }
+.welcome .hint { font-size: 13px; color: #8391a3; font-weight: 400; }
+.welcome .bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 18px; }
+.welcome .bar .grow { flex: 1; }
+.welcome button { border-radius: 10px; }
+.welcome .skip { background: transparent; border: none; color: #8391a3; text-decoration: underline; padding: 8px 4px; }
+.welcome .skip:hover { color: #e6edf3; }
+.welcome .msg { font-size: 14px; margin: 10px 0 0; min-height: 1em; }
+.welcome .msg.err { color: #f87171; }
+.welcome .msg.warn { color: #F5B942; }
+.welcome .tline { display: flex; gap: 10px; padding: 10px 0; border-bottom: 1px solid #243041; }
+.welcome .tline:last-child { border-bottom: none; }
+.welcome .tdot { width: 12px; height: 12px; border-radius: 50%; flex: none; margin-top: 4px; background: #6B7385; }
+.welcome .tdot.ok { background: #3ddc84; }
+.welcome .tdot.warn { background: #F5B942; }
+.welcome .tdot.error { background: #f87171; }
+.welcome .tbody { display: flex; flex-direction: column; gap: 3px; min-width: 0; overflow-wrap: anywhere; }
+.welcome .ttitle { font-weight: 600; }
+.welcome .ttext { color: #9aa7b8; font-size: 14px; }
+.welcome .tdo { font-weight: 700; font-size: 14px; color: #e6edf3; }
+.welcome .summary { display: flex; gap: 14px; flex-wrap: wrap; font-size: 14px; font-weight: 600; margin-bottom: 6px; }
+.welcome .summary span { display: inline-flex; align-items: center; gap: 6px; }
+.welcome .hidden { display: none !important; }
+.welcome pre { white-space: pre-wrap; font-size: 12px; color: #9aa7b8; }
+</style>
+</head>
+<body class="welcome">
+<main class="page">
+
+<!-- etape 1 : role -->
+<div id="s1">
+  <p class="step-no">Étape 1/3</p>
+  <h1>Bienvenue dans NetWiimote</h1>
+  <p class="lead">Pour commencer, dis-moi qui tu es. Tu pourras changer plus tard avec «&nbsp;Changer de rôle&nbsp;».</p>
+  <div class="roles">
+    <button class="role-card" id="card-host" aria-pressed="false">
+      <span class="icon" aria-hidden="true">🖥️</span>
+      <span class="big">Je suis l'hôte</span>
+      <span class="txt">Le jeu tourne sur ce PC (Cemu NetWiimote). Tes amis te rejoignent avec leur Wiimote.</span>
+    </button>
+    <button class="role-card" id="card-friend" aria-pressed="false">
+      <span class="icon" aria-hidden="true">🎮</span>
+      <span class="big">Je rejoins un ami</span>
+      <span class="txt">Tu joues chez un ami à distance, avec ta Wiimote et/ou ta Steam Controller (GamePad).</span>
+    </button>
+  </div>
+</div>
+
+<!-- etape 2 : reglages de l'ami -->
+<div id="s2" class="hidden">
+  <p class="step-no">Étape 2/3</p>
+  <h1>Chez qui tu joues ?</h1>
+  <p class="lead">L'hôte te donne son adresse et le code de session (sur Discord par exemple).</p>
+  <div class="card fields">
+    <label>Adresse de l'hôte <input type="text" id="host" placeholder="ex. 192.168.1.20" autocomplete="off">
+      <span class="hint">Celle que l'hôte te donne.</span></label>
+    <label>Ton pseudo <input type="text" id="pseudo" maxlength="24" placeholder="ex. Sam" autocomplete="off">
+      <span class="hint">Le nom que les autres joueurs verront.</span></label>
+    <label>Code de session <input type="text" id="code" maxlength="8" inputmode="numeric" placeholder="ex. 123 456" autocomplete="off">
+      <span class="hint">6 chiffres, affichés sur la page de l'hôte. Tu peux le laisser vide pour l'instant.</span></label>
+  </div>
+</div>
+
+<!-- etape 3 : test -->
+<div id="s3" class="hidden">
+  <p class="step-no">Étape 3/3</p>
+  <h1 id="s3-title">On teste ton PC</h1>
+  <p class="lead" id="s3-lead"></p>
+  <div class="card">
+    <div class="summary hidden" id="summary"></div>
+    <p class="msg" id="test-status">Test en cours...</p>
+    <div id="test-lines"></div>
+  </div>
+  <p><button id="retest-btn" disabled>Refaire le test</button> <button id="copy-btn" class="hidden">Copier le rapport</button></p>
+  <details id="raw-box" class="hidden"><summary class="small">Texte du rapport</summary><pre id="raw"></pre></details>
+  <p class="msg warn hidden" id="red-note">Il reste du rouge. Tu peux continuer, refais le test plus tard (Avancé).</p>
+</div>
+
+<div class="bar">
+  <button id="back-btn" class="hidden">Retour</button>
+  <span class="grow"></span>
+  <button id="skip-btn" class="skip">Passer</button>
+  <button id="next-btn" class="primary" disabled>Suivant</button>
+</div>
+<p class="msg err" id="msg"></p>
+</main>
+<script src="test_filtre.js"></script>
+<script src="bienvenue.js"></script>
+</body>
+</html>

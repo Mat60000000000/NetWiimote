@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NetWiimote - Ce qu'il me manque</title>
+<link rel="stylesheet" href="style.css">
+<style>
+/* Ce qu'il me manque (beta, etape 5) : repris de la 1re maquette (Main.dc.html, vue « manque »), couleurs du Guide du materiel */
+html:has(body.gap), body.gap { background: #0e141b; color: #e6edf3; }
+.gap .page { max-width: 1180px; padding: 24px 24px 120px; }
+.gap .top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+.gap .top .grow { flex: 1; }
+.gap .step-no { font-size: 13px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #8391a3; margin: 0; }
+.gap button { border-radius: 10px; }
+.gap h1 { font-size: 26px; margin: 0 0 6px; }
+.gap .lead { font-size: 14px; color: #9aa7b8; margin: 0; line-height: 1.5; }
+.gap .hidden { display: none !important; }
+.gap .all-good { margin-top: 18px; background: #16302D; border: 1px solid #3be0c0; border-radius: 12px; padding: 14px 18px; }
+.gap .all-good .t { font-size: 16px; font-weight: 600; }
+.gap .all-good .x { font-size: 13px; color: #C4CADB; line-height: 1.5; margin-top: 4px; }
+.gap .group { font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #8391a3; margin: 18px 0 10px; }
+.gap .group.req { color: #F5B942; }
+.gap .row { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; background: #151d27; border: 1px solid #243041; border-radius: 12px;
+  padding: 12px 14px; margin-bottom: 10px; }
+.gap .ph { width: 130px; flex: none; aspect-ratio: 3 / 2; border-radius: 8px; background: #FFFFFF; display: flex; align-items: center;
+  justify-content: center; overflow: hidden; box-sizing: border-box; }
+.gap .ph.zoomable { cursor: zoom-in; }
+.gap .ph img { flex: 1; min-width: 0; min-height: 0; width: 100%; height: 100%; object-fit: contain; display: block; padding: 4px; box-sizing: border-box; }
+.gap .row.req .ph.two { padding: 3px; }
+.gap .row.req .ph.two img { padding: 0; }
+.gap .row.req .ph.two img:first-child { flex: 1.7; object-position: right center; }
+.gap .row.req .ph.two img + img { flex: .75; margin-left: 8px; object-position: left center; }
+.gap .ph.side { width: 170px; margin-left: auto; }
+.gap .body { min-width: 200px; flex: 1; }
+.gap .head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.gap .title { font-size: 15px; font-weight: 600; }
+.gap .tag { font-size: 11px; font-weight: 600; border-radius: 999px; padding: 3px 10px; white-space: nowrap; color: #C4CADB; background: #2A2F3B; }
+.gap .row.req .tag { color: #33290F; background: #F5B942; }
+.gap .why { font-size: 13px; color: #9aa7b8; line-height: 1.5; margin-top: 4px; }
+.gap .unlocks { font-size: 12px; color: #8391a3; margin-top: 4px; }
+.gap .help-btn { margin-top: 8px; padding: 7px 12px; border-radius: 8px; border: 1px solid #3be0c0; background: transparent; color: #3be0c0;
+  font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.gap .next-row { display: flex; align-items: center; justify-content: flex-end; margin-top: 14px; gap: 14px; }
+.gap .go { display: inline-block; padding: 10px 22px; border-radius: 8px; border: 0; background: #3be0c0; color: #08251F; font-size: 14px;
+  font-weight: 700; white-space: nowrap; cursor: pointer; }
+/* barre du bas, separee de « Suivant » (historique 4 : tout en bas, fixe) */
+.gap .more { position: fixed; left: 24px; right: 24px; bottom: 16px; z-index: 10; max-width: 1132px; margin: 0 auto; display: flex;
+  align-items: center; justify-content: space-between; gap: 16px; padding: 14px 18px; background: #0e141b; border: 1px dashed #3A4152;
+  border-radius: 12px; box-sizing: border-box; }
+.gap .more .x { font-size: 13px; color: #9aa7b8; line-height: 1.5; }
+/* aide Bluetooth (FAQ), par-dessus la page */
+.help { position: fixed; inset: 0; z-index: 90; display: flex; align-items: center; justify-content: center; padding: 28px; box-sizing: border-box; }
+.help.hidden { display: none; }
+.help .shade { position: absolute; inset: 0; background: rgba(8, 10, 14, .82); }
+.help .box { position: relative; width: 100%; max-width: 980px; max-height: 100%; overflow-y: auto; background: #151d27; border: 1px solid #243041;
+  border-radius: 14px; padding: 22px 24px; box-sizing: border-box; color: #e6edf3; }
+.help .close { position: absolute; top: 12px; right: 14px; width: 36px; height: 36px; border-radius: 18px; border: 1px solid #3A4152;
+  background: #0e141b; color: #FFFFFF; font-size: 22px; line-height: 1; padding: 0; cursor: pointer; }
+.help .kicker { font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #8391a3; }
+.help .h { font-size: 18px; font-weight: 700; margin-top: 2px; }
+.help .sub { font-size: 12px; color: #8391a3; margin-top: 2px; }
+.help .methods { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 12px; }
+.help .method { background: #0e141b; border: 1px solid #243041; border-radius: 10px; padding: 12px; min-width: 0; }
+.help .mt { font-size: 13px; font-weight: 600; color: #3be0c0; }
+.help .st { font-size: 12.5px; color: #C4CADB; line-height: 1.6; margin-top: 8px; }
+.help .st + img, .help img.cap { display: block; margin-top: 6px; border-radius: 8px; cursor: zoom-in; max-width: 100%; }
+.help .cases { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 6px; }
+.help .cases img { width: 100%; display: block; border-radius: 8px; cursor: zoom-in; }
+.help .cases .c { font-size: 12px; color: #C4CADB; line-height: 1.5; margin-top: 4px; }
+.help .yes { color: #3be0c0; }
+.help .no { color: #F5B942; }
+.help .foot { font-size: 11.5px; color: #8391a3; margin-top: 10px; }
+/* agrandissement par-dessus tout (meme comportement que le Guide du materiel) */
+.zoom { position: fixed; inset: 0; z-index: 100; background: rgba(5, 8, 12, .9); display: flex; align-items: center; justify-content: center;
+  gap: 16px; padding: 56px 24px 24px; box-sizing: border-box; cursor: zoom-out; }
+.zoom.hidden { display: none; }
+.zoom img { max-width: min(90vw, 900px); max-height: calc(100vh - 90px); object-fit: contain; background: #FFFFFF; border-radius: 10px;
+  padding: 8px; box-sizing: border-box; cursor: default; min-width: 0; }
+.zoom.many img { max-width: calc((100vw - 80px) / var(--n, 2)); }
+.zoom .close { position: absolute; top: 12px; right: 16px; width: 40px; height: 40px; border-radius: 20px; border: 1px solid #3A4152;
+  background: #151d27; color: #e6edf3; font-size: 24px; line-height: 1; cursor: pointer; padding: 0; }
+@media (max-width: 860px) {
+  .help .methods { grid-template-columns: 1fr; }
+}
+@media (max-width: 560px) {
+  .gap .more { flex-direction: column; align-items: flex-start; gap: 8px; }
+  .gap .page { padding-bottom: 170px; }
+}
+.gap .skip { background: transparent; border: none; color: #8391a3; text-decoration: underline; padding: 8px 4px; cursor: pointer; font: inherit; font-size: 14px; }
+</style>
+</head>
+<body class="gap">
+<main class="page">
+
+<div class="top">
+  <button id="back-btn">← Mon matériel</button>
+  <span class="grow"></span>
+  <p class="step-no">Ce qu'il me manque (bêta)</p>
+</div>
+
+<h1>Ce qu'il me manque</h1>
+<p class="lead" id="subtitle">Selon ce que tu as coché dans « Mon matériel », voici ce qu'il te faut pour jouer.</p>
+
+<div class="all-good hidden" id="all-good"><div class="t">Tu as déjà tout ce qu'il faut</div><div class="x" id="all-good-text"></div></div>
+
+<div id="sec-req" class="hidden"><div class="group req">Il te manque</div><div id="list-req"></div></div>
+<div id="sec-chk" class="hidden"><div class="group">À vérifier</div><div id="list-chk"></div></div>
+<div id="sec-opt" class="hidden"><div class="group" id="opt-label">Facultatif</div><div id="list-opt"></div></div>
+
+<div class="next-row"><button type="button" class="go" id="next-btn">Suivant →</button></div>
+</main>
+
+<div class="more"><div class="x">Si tu veux en savoir plus sur l'utilité du matériel :</div><button type="button" class="go" id="guide-btn">Clique ici</button></div>
+
+<div class="help hidden" id="help" role="dialog" aria-modal="true" aria-label="Comment vérifier si ton PC a le Bluetooth">
+  <div class="shade" id="help-shade"></div>
+  <div class="box">
+    <button type="button" class="close" id="help-close" aria-label="Fermer">×</button>
+    <div class="kicker">Aide</div>
+    <div class="h">Comment vérifier si ton PC a le Bluetooth</div>
+    <div class="sub">Sur Windows, deux méthodes. Une seule suffit.</div>
+    <div class="methods">
+      <div class="method">
+        <div class="mt">Méthode 1 : les Paramètres</div>
+        <div class="st"><b>1.</b> Appuie sur les touches <b>Windows + I</b>.</div>
+        <div class="st"><b>2.</b> Dans la colonne de gauche, clique sur <b>Bluetooth et appareils</b>.</div>
+        <img class="cap" src="materiel/bt_parametres_menu.png" alt="Paramètres Windows, « Bluetooth et appareils » entouré dans la colonne de gauche" style="width:70%">
+        <div class="st"><b>3.</b> Sur la page qui s'ouvre, clique sur le bouton <b>Ajouter un appareil</b>.</div>
+        <img class="cap" src="materiel/bt_parametres_ajouter_appareil.png" alt="Page Bluetooth et appareils avec le bouton Ajouter un appareil entouré" style="width:100%">
+        <div class="st"><b>4.</b> Une petite fenêtre s'ouvre : clique sur la première ligne, <b>Bluetooth</b>. Cette fenêtre s'ouvre même sans Bluetooth, elle ne prouve rien.</div>
+        <img class="cap" src="materiel/bt_ajouter_choix_bluetooth.png" alt="Fenêtre Ajouter un appareil avec l'option Bluetooth" style="width:50%">
+        <div class="st"><b>5.</b> Regarde la fenêtre qui s'affiche ensuite :</div>
+        <div class="cases">
+          <div><img src="materiel/bt_ajouter_recherche_oui.png" alt="Fenêtre Ajouter un appareil qui recherche des appareils Bluetooth"><div class="c"><b class="yes">Oui</b> : la fenêtre cherche des appareils Bluetooth (recherche en cours).</div></div>
+          <div><img src="materiel/bt_ajouter_connexion_impossible_non.png" alt="Fenêtre Connexion impossible, activez Bluetooth"><div class="c"><b class="no">Non</b> : « Connexion impossible ». Ton PC n'a pas de Bluetooth.</div></div>
+        </div>
+      </div>
+      <div class="method">
+        <div class="mt">Méthode 2 : le Gestionnaire de périphériques</div>
+        <div class="st"><b>1.</b> Fais un clic droit sur le bouton <b>Démarrer</b> (l'icône Windows dans la barre des tâches).</div>
+        <div class="st"><b>2.</b> Clique sur <b>Gestionnaire de périphériques</b>.</div>
+        <img class="cap" src="materiel/bt_demarrer_gestionnaire.png" alt="Menu clic droit sur Démarrer, Gestionnaire de périphériques entouré" style="width:45%">
+        <div class="st"><b>3.</b> Dans la liste qui s'ouvre, cherche une ligne <b>Bluetooth</b> :</div>
+        <div class="cases">
+          <div><img src="materiel/bt_gestionnaire_oui.png" alt="Liste du Gestionnaire de périphériques avec une ligne Bluetooth"><div class="c"><b class="yes">Oui</b> : la ligne <b>Bluetooth</b> est là, entre « Appareils photo » et « Cartes graphiques ».</div></div>
+          <div><img src="materiel/bt_gestionnaire_non.png" alt="Liste du Gestionnaire de périphériques sans ligne Bluetooth"><div class="c"><b class="no">Non</b> : aucune ligne <b>Bluetooth</b> dans la liste.</div></div>
+        </div>
+      </div>
+    </div>
+    <div class="foot">Captures Windows 11 : l'aspect exact dépend de ta version de Windows. Une fois vérifié, ferme cette aide, retourne dans « Mon matériel » et choisis Oui ou Non.</div>
+  </div>
+</div>
+
+<div class="zoom hidden" id="zoom" role="dialog" aria-modal="true" aria-label="Image agrandie">
+  <button class="close" id="zoom-close" aria-label="Fermer">×</button>
+  <div id="zoom-imgs" style="display:contents"></div>
+</div>
+<script src="manque_regles.js"></script>
+<script src="ce_qui_manque.js"></script>
+</body>
+</html>

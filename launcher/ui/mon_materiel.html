@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NetWiimote - Mon matériel</title>
+<link rel="stylesheet" href="style.css">
+<style>
+/* Mon materiel (beta, etape 4) : cartes a cocher reprises de la 1re maquette (Main.dc.html), couleurs du Guide du materiel */
+html:has(body.mine), body.mine { background: #0e141b; color: #e6edf3; }
+.mine .page { max-width: 1180px; padding: 24px 24px 40px; }
+.mine .top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+.mine .top .grow { flex: 1; }
+.mine .skip { background: transparent; border: none; color: #8391a3; text-decoration: underline; padding: 8px 4px; cursor: pointer; font: inherit; font-size: 14px; }
+.mine .step-no { font-size: 13px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #8391a3; margin: 0; }
+.mine button { border-radius: 10px; }
+.mine .head-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.mine h1 { font-size: 26px; margin: 0 0 6px; }
+.mine .lead { font-size: 14px; color: #9aa7b8; margin: 0; line-height: 1.5; }
+.mine .count { font-size: 13px; font-weight: 600; color: #08251F; background: #3be0c0; border-radius: 999px; padding: 6px 14px; white-space: nowrap; }
+.mine .group { font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #8391a3; margin: 20px 0 10px; }
+.mine .cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.mine .item { display: flex; flex-direction: column; gap: 10px; text-align: left; padding: 12px; border-radius: 12px; color: #e6edf3;
+  background: #151d27; border: 1px solid #243041; font: inherit; cursor: pointer; min-width: 0; margin: 0; }
+.mine .item:hover { border-color: #3A4152; }
+.mine .item[aria-pressed="true"] { background: #16302D; border-color: #3be0c0; }
+.mine .item:disabled { cursor: progress; opacity: .7; }
+.mine .item { position: relative; }
+.mine .det { position: absolute; top: 18px; left: 18px; font-size: 11px; font-weight: 700; color: #08251F; background: #9be7ff;
+  border-radius: 999px; padding: 2px 9px; box-shadow: 0 1px 4px rgba(0,0,0,.35); }
+.mine .det.hidden, .mine .bt-det.hidden { display: none; }
+.mine .bt-det { display: inline-block; margin-left: 8px; font-size: 11px; font-weight: 700; color: #08251F; background: #9be7ff;
+  border-radius: 999px; padding: 2px 9px; vertical-align: 1px; }
+.mine .detect { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 14px; padding: 12px 16px;
+  border-radius: 12px; background: #151d27; border: 1px solid #243041; }
+.mine .detect .txt { font-size: 13px; color: #C4CADB; line-height: 1.5; }
+.mine .detect .sub { font-size: 12px; color: #8391a3; line-height: 1.5; margin-top: 2px; }
+.mine #detect-btn { padding: 8px 14px; border-radius: 8px; border: 1px solid #3A4152; background: transparent; color: #C4CADB;
+  font: inherit; font-size: 13px; white-space: nowrap; cursor: pointer; flex: none; }
+.mine #detect-btn:disabled { cursor: progress; opacity: .6; }
+.mine .ph { aspect-ratio: 3 / 2; border-radius: 8px; background: #FFFFFF; display: flex; overflow: hidden; }
+.mine .ph img { flex: 1; min-width: 0; width: 100%; height: 100%; object-fit: contain; display: block; padding: 4px; box-sizing: border-box; }
+.mine .ph.cover img { object-fit: cover; padding: 0; }
+.mine .name-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.mine .name { font-size: 14px; font-weight: 600; }
+.mine .pill { font-size: 11px; border-radius: 999px; padding: 3px 9px; white-space: nowrap; }
+.mine .pill.yes { font-weight: 600; color: #08251F; background: #3be0c0; }
+.mine .pill.no { font-weight: 500; color: #C4CADB; background: #2A2F3B; }
+.mine .item[aria-pressed="true"] .pill.no, .mine .item[aria-pressed="false"] .pill.yes { display: none; }
+.mine .desc { font-size: 12px; color: #9aa7b8; line-height: 1.4; }
+.mine .bt { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 20px; padding: 14px 18px;
+  background: #151d27; border: 1px solid #243041; border-radius: 12px; }
+.mine .bt .q { font-size: 14px; font-weight: 600; }
+.mine .bt .txt { font-size: 12px; color: #9aa7b8; line-height: 1.5; margin-top: 2px; }
+.mine .bt .choices { display: flex; gap: 8px; flex: none; flex-wrap: wrap; }
+.mine .bt .choices button { padding: 8px 16px; border-radius: 8px; border: 1px solid #3A4152; background: transparent; color: #C4CADB;
+  font-size: 13px; font-weight: 600; cursor: pointer; }
+.mine .bt .choices button[aria-pressed="true"] { background: #3be0c0; border-color: #3be0c0; color: #08251F; }
+.mine .next-bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 14px; padding: 14px 18px;
+  border: 1px dashed #3A4152; border-radius: 12px; }
+.mine .next-bar .hint { font-size: 13px; color: #9aa7b8; line-height: 1.5; }
+.mine #manque-btn { display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px; border-radius: 8px; border: 0; background: #3be0c0;
+  color: #08251F; font-size: 14px; font-weight: 700; white-space: nowrap; cursor: pointer; flex: none; }
+.mine #manque-btn.zero { background: #F5B942; }
+.mine #manque-btn:disabled { cursor: progress; opacity: .7; }
+.mine .badge { font-size: 11px; font-weight: 700; color: #33290F; background: #F5B942; border-radius: 999px; padding: 1px 8px; }
+.mine #manque-btn.zero .badge { color: #F5B942; background: #33290F; }
+.mine .badge.hidden { display: none; }
+.mine .private {font-size: 12px; color: #8391a3; margin: 14px 0 0; line-height: 1.5; }
+.mine .status { font-size: 12px; margin: 6px 0 0; min-height: 18px; color: #8391a3; }
+.mine .status.err { color: #F5B942; }
+@media (max-width: 860px) {
+  .mine .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mine .bt { flex-direction: column; align-items: flex-start; }
+}
+@media (max-width: 560px) {
+  .mine .next-bar { flex-direction: column; align-items: flex-start; }
+  .mine .detect { flex-direction: column; align-items: flex-start; }
+}
+</style>
+</head>
+<body class="mine">
+<main class="page">
+
+<div class="top">
+  <button id="back-btn">← Retour</button>
+  <span class="grow"></span>
+  <p class="step-no">Mon matériel (bêta)</p>
+</div>
+
+<div class="head-row">
+  <div>
+    <h1>Mon matériel</h1>
+    <p class="lead">Coche ce que tu possèdes. Les versions blanche et noire se cochent ensemble.</p>
+  </div>
+  <div class="count" id="count">Rien de coché</div>
+</div>
+
+<div class="detect">
+  <div>
+    <div class="txt" id="detect-text">Détection de ce qui est branché ou appairé sur ce PC…</div>
+    <div class="sub">Je ne peux pas détecter la Wiimote classique, le MotionPlus, le Nunchuk, la barre IR ni le Steam Deck : coche-les toi-même. Ce qui est « détecté » reste modifiable.</div>
+  </div>
+  <button type="button" id="detect-btn" disabled>Détecter à nouveau</button>
+</div>
+
+<div class="group">Manettes avec gyroscope</div>
+<div class="cards">
+  <button type="button" class="item" data-id="wii" aria-pressed="false" disabled>
+    <div class="ph"><img src="materiel/wiimote_blanche.jpg" alt="Wiimote blanche"><img src="materiel/wiimote_noire.jpg" alt="Wiimote noire"></div>
+    <div class="name-row"><div class="name">Wiimote</div><span class="pill yes">Je l'ai</span><span class="pill no">Pas à moi</span></div>
+    <div class="desc">Sans gyro : inclinaison et boutons.</div>
+  </button>
+  <button type="button" class="item" data-id="wiiplus" aria-pressed="false" disabled>
+    <div class="ph"><img src="materiel/wiimote_plus_blanche.jpg" alt="Wiimote Plus blanche"><img src="materiel/wiimote_plus_noire.jpg" alt="Wiimote Plus noire"></div>
+    <div class="name-row"><div class="name">Wiimote Plus</div><span class="pill yes">Je l'ai</span><span class="pill no">Pas à moi</span></div>
+    <div class="desc">Gyro MotionPlus et pointeur IR.</div>
+  </button>
+  <button type="button" class="item" data-id="switchpro" aria-pressed="false" disabled>
+    <div class="ph"><img src="materiel/manette_switch_pro_carte.jpg" alt="Manette Switch Pro"></div>
+    <div class="name-row"><div class="name">Switch Pro Controller</div><span class="pill yes">Je l'ai</span><span class="pill no">Pas à moi</span></div>
+    <div class="desc">Gyro et boutons, en Bluetooth.</div>
+  </button>
+  <button type="button" class="item" data-id="ds4" aria-pressed="false" disabled>
+    <div class="ph"><img src="materiel/manette_dualshock4_carte.jpg" alt="Manette DualShock 4"></div>
+    <div class="name-row"><div class="name">DualShock 4</div><span class="pill yes">Je l'ai</span><span class="pill no">Pas à moi</span></div>
+    <div class="desc">Gyro et boutons, via DS4Windows.</div>
+  </button>
+  <button type="button" class="item" data-id="dualsense" aria-pressed="false" disabled>
+    <div class="ph"><img src="materiel/manette_dualsense_carte.jpg" alt="Manette DualSense"></div>
+    <div class="name-row"><div class="name">DualSense</div><span class="pill yes">Je l'ai</span><span class="pill no">Pas à moi</span></div>
+    <div class="desc">Gyro et boutons, via Steam Input.</div>
+  </button>
+  <button type="button" class="item" data-id="switch2" aria-pressed="false" disabled>
+    <div class="ph"><img src="materiel/manette_switch2_pro.jpg" alt="Manette Switch 2 Pro"></div>
+    <div class="name-row"><div class="name">Switch 2 Pro Controller</div><span class="pill yes">Je l'ai</span><span class="pill no">Pas à moi</span></div>
+    <div class="desc">Gyro et boutons, en Bluetooth.</div>
+  </button>
+  <button type="button" class="item" data-id="deck" aria-pressed="false" disabled>
+    <div class="ph cover"><img src="materiel/steam_deck_fond_noir.jpg" alt="Steam Deck"></div>
+    <div class="name-row"><div class="name">Steam Deck</div><span class="pill yes">Je l'ai</span><span class="pill no">Pas à moi</span></div>
+    <div class="desc">Gyro intégré, serveur de mouvement.</div>
+  </button>
+  <button type="button" class="item" data-id="steam2" aria-pressed="false" disabled>
+    <div class="ph"><img src="materiel/steam_controller_2.jpg" alt="Steam Controller 2"></div>
+    <div class="name-row"><div class="name">Steam Controller 2</div><span class="pill yes">Je l'ai</span><span class="pill no">Pas à moi</span></div>
+    <div class="desc">Gyro et boutons, via sc2dsu.</div>
+  </button>
+</div>
+
+<div class="group">Accessoires Wiimote</div>
+<div class="cards">
+  <button type="button" class="item" data-id="nunchuk" aria-pressed="false" disabled>
+    <div class="ph"><img src="materiel/nunchuk_blanc.jpg" alt="Nunchuk blanc"><img src="materiel/nunchuk_noir.jpg" alt="Nunchuk noir"></div>
+    <div class="name-row"><div class="name">Nunchuk</div><span class="pill yes">Je l'ai</span><span class="pill no">Pas à moi</span></div>
+    <div class="desc">Stick et boutons C/Z.</div>
+  </button>
+  <button type="button" class="item" data-id="motionplus" aria-pressed="false" disabled>
+    <div class="ph"><img src="materiel/motionplus_accessoire.jpg" alt="Accessoire MotionPlus"></div>
+    <div class="name-row"><div class="name">MotionPlus</div><span class="pill yes">Je l'ai</span><span class="pill no">Pas à moi</span></div>
+    <div class="desc">Accessoire à brancher sur une Wiimote sans gyro.</div>
+  </button>
+</div>
+
+<div class="group">Pour viser l'écran</div>
+<div class="cards">
+  <button type="button" class="item" data-id="ir" aria-pressed="false" disabled>
+    <div class="ph"><img src="materiel/barre_capteur_ir_usb.jpg" alt="Barre de capteur IR USB"></div>
+    <div class="name-row"><div class="name">Barre de capteur IR USB</div><span class="pill yes">Je l'ai</span><span class="pill no">Pas à moi</span></div>
+    <div class="desc">Pointeur sans Dolphin Bar.</div>
+  </button>
+  <button type="button" class="item" data-id="dolphin" aria-pressed="false" disabled>
+    <div class="ph cover"><img src="materiel/dolphin_bar.jpg" alt="Dolphin Bar"></div>
+    <div class="name-row"><div class="name">Dolphin Bar</div><span class="pill yes">Je l'ai</span><span class="pill no">Pas à moi</span></div>
+    <div class="desc">Bluetooth et barre IR intégrés, pour les Wiimote.</div>
+  </button>
+</div>
+
+<div class="bt">
+  <div>
+    <div class="q">Ton PC a-t-il le Bluetooth ?<span class="bt-det hidden" id="bt-det">détecté</span></div>
+    <div class="txt">Il sert à connecter la Wiimote, qu'il soit intégré ou en clé USB. Une Dolphin Bar peut le remplacer (Wiimote uniquement).</div>
+  </div>
+  <div class="choices">
+    <button type="button" data-bt="oui" aria-pressed="false" disabled>Oui</button>
+    <button type="button" data-bt="non" aria-pressed="false" disabled>Non</button>
+    <button type="button" data-bt="inconnu" aria-pressed="true" disabled>Je ne sais pas</button>
+  </div>
+</div>
+
+<div class="next-bar">
+  <div class="hint" id="skip-hint">Tu n'as rien de tout ça ? Passe directement à ce qu'il te manque.</div>
+  <button type="button" id="manque-btn" class="zero" disabled><span id="skip-label">Je n'ai aucun de ces éléments</span><span class="badge hidden" id="manque-badge" title="Nombre d'éléments qui te manquent">0</span></button>
+</div>
+
+<p class="private">Tes réponses restent sur ce PC : elles ne sont envoyées ni à l'hôte ni aux amis.</p>
+<p class="status" id="status"></p>
+</main>
+<script src="manque_regles.js"></script>
+<script src="mon_materiel.js"></script>
+</body>
+</html>
