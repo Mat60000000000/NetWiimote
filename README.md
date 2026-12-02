@@ -150,6 +150,10 @@ Voici les problèmes qu'on a déjà rencontrés et ce qui a marché chez nous. �
   Astuce : dans « Ma qualité TV », choisis 1440p ou 1080p (en test : aucune saccade en 1080p ni en 1440p).
 - **Premier chargement d'un jeu très long.** Le jeu met longtemps à démarrer ; le journal de Cemu peut dire
   « Cached Vulkan pipeline corrupted ». Astuce : attends : Cemu refait son cache, puis c'est normal.
+- **Visée ou épée décalée.** Le gyroscope dérape : ce que tu vises n'est plus en face de la Wiimote.
+  Astuce : maintiens le bouton Moins pendant 1 seconde pour recentrer (ça a marché en test).
+- **Curseur qui disparaît ou reste dans un coin.** Ça arrive après une perte de l'infrarouge, par exemple une main
+  devant la Dolphin Bar. Astuce : maintiens Moins pendant 1 seconde, le curseur revient au centre (ça a marché en test).
 
 Si ça ne marche pas : lance le test, clique sur « Copier le rapport », et envoie-le à l'hôte ou sur le Discord
 (attention, le rapport n'est pas anonyme : voir « Aide » juste en dessous).

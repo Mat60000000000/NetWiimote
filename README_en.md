@@ -65,6 +65,10 @@ These are problems we have already met and what worked for us. It may not work e
   Tip: in « Ma qualité TV » (my TV quality), pick 1440p or 1080p (in tests: no stutter at 1080p or 1440p).
 - **First load of a game is very long.** The game takes a long time to start; Cemu's log may say
   « Cached Vulkan pipeline corrupted ». Tip: wait: Cemu rebuilds its cache, then it is normal.
+- **Aim or sword is off.** The gyroscope drifts: what you aim at is no longer in front of the Wiimote.
+  Tip: hold the Minus button for 1 second to recenter (it worked in our tests).
+- **Cursor disappears or stays stuck in a corner.** It happens after the infrared is lost, for example a hand in
+  front of the Dolphin Bar. Tip: hold Minus for 1 second, the cursor comes back to the center (it worked in our tests).
 
 If it does not help: run the test, click « Copier le rapport » (copy report) and send it to the host or on Discord
 (careful, the report is not anonymous: see « Help » just below).
