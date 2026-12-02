@@ -7,7 +7,7 @@ Ses amis jouent depuis chez eux avec leur propre Wiimote, branchée sur leur pro
 c'est comme si toutes les Wiimotes étaient dans le salon de l'hôte. C'est l'idée du « netplay » de Dolphin,
 mais pour la Wii U.
 
-[capture : page hôte, avec deux amis connectés]
+![Page de l'hôte : deux amis, Alex et Sam, connectés (données de démonstration)](docs/captures/page_hote.png)
 
 > **Bêta.** NetWiimote est jeune : il a été testé jusqu'à **3 joueurs**. Des choses peuvent encore mal marcher.
 
@@ -25,7 +25,7 @@ mais pour la Wii U.
   DualSense, Steam Controller…). Pour la recentrer, tiens le bouton Moins une seconde.
 - Un **lanceur** simple, pour l'hôte et pour les amis, avec un test qui dit ce qui manque.
 
-[capture : page ami]
+![Page d'un ami connecté à l'hôte (données de démonstration)](docs/captures/page_ami.png)
 
 ---
 
@@ -47,6 +47,13 @@ mais pour la Wii U.
 **Si vos PC ne sont pas dans la même maison**
 - Un **réseau privé** entre l'hôte et les amis, par exemple **WireGuard**. NetWiimote ne crée pas ce réseau
   lui-même : il faut le mettre en place avant. Dans la même maison (même box), rien de plus n'est nécessaire.
+
+**Pas sûr de ton matériel ?** En bêta, le lanceur a un **Guide du matériel** (ce qu'il te faut, et pourquoi)
+et une page **« Mon matériel »** où tu coches ce que tu as ; le lanceur te dit alors ce qu'il te manque.
+
+![Guide du matériel (bêta)](docs/captures/guide_du_materiel.png)
+
+![Page « Mon matériel » (bêta)](docs/captures/mon_materiel.png)
 
 ---
 
@@ -73,7 +80,7 @@ Tu choisis ton rôle au premier lancement.
    (**« Changer de numéro »**) ou **« Donner le GamePad »** sans rouvrir les réglages de Cemu.
    *(Bêta : l'hôte peut aussi proposer tout seul à chaque ami le premier pont libre.)*
 
-[capture : guide de premier lancement, choix du rôle]
+![Premier lancement : choix du rôle, « Je suis l'hôte » ou « Je rejoins un ami »](docs/captures/choix_du_role.png)
 
 ### Si tu es un ami
 1. Télécharge `NetWiimote_Setup.exe` depuis la page **Releases**, puis lance-le.
@@ -83,7 +90,7 @@ Tu choisis ton rôle au premier lancement.
 5. Branche ta Dolphin Bar (mode 4) ou connecte ta Wiimote en Bluetooth.
 6. Clique sur **« Tester ma connexion et mon PC »**, puis sur **« Rejoindre »**.
 
-[capture : test de l'ami]
+![Résultat du test « Tester ma connexion et mon PC » (données de démonstration)](docs/captures/test_ami.png)
 
 ---
 
@@ -146,7 +153,7 @@ Quelque chose ne marche pas ?
 > **ton nom de compte Windows** (dans les chemins de fichiers, par exemple `C:\Users\<ton nom>\...`).
 > Avant de le coller dans un endroit public (Discord, forum), **remplace ces informations** par `xxx`.
 
-[capture : bouton « Copier le rapport »]
+![Le bouton « Copier le rapport », à côté de « Tester ma connexion et mon PC »](docs/captures/copier_le_rapport.png)
 
 ---
 

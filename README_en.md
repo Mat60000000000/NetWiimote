@@ -8,7 +8,7 @@ each with their own Wiimote on their own PC: to the game, every Wiimote is in th
 
 > **Beta.** Tested with up to **3 players**. Windows 10 / 11 (64-bit) only.
 
-[screenshot: host page]
+![Host page: two friends, Alex and Sam, connected (demo data)](docs/captures/page_hote.png)
 
 ## What you need
 - A **Wiimote**. Recommended: a **Wiimote Plus** (MotionPlus inside) or a Wiimote with the MotionPlus accessory;
@@ -17,6 +17,10 @@ each with their own Wiimote on their own PC: to the game, every Wiimote is in th
 - The host needs **their own Wii U games and keys** in Cemu. **NetWiimote provides no games, no keys and no
   console files.**
 - Not in the same home? A **private network** between host and friends (for example **WireGuard**), set up beforehand.
+- Not sure about your hardware? In beta, the launcher has a **hardware guide** (« Guide du matériel ») and a
+  « Mon matériel » page where you tick what you own; it then tells you what is missing.
+
+![Hardware guide (beta, in French)](docs/captures/guide_du_materiel.png)
 
 ## Install
 One installer for everyone: `NetWiimote_Setup.exe` (from **Releases**). Choose your role on first launch.
@@ -30,6 +34,8 @@ One installer for everyone: `NetWiimote_Setup.exe` (from **Releases**). Choose y
 - **Friend:** choose « Je rejoins un ami », enter the host address, your nickname and the session code, set
   « Premier numéro de pont » (tab « Ma partie ») to the number the host gave you, connect your Wiimote, click
   « Tester ma connexion et mon PC », then « Rejoindre ».
+
+![Friend test « Tester ma connexion et mon PC » (demo data)](docs/captures/test_ami.png)
 
 ## Windows or antivirus warning
 NetWiimote is new and not code-signed. On **SmartScreen**, click **More info**, then **Run anyway** (when the PC is
