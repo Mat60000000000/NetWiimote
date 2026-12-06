@@ -14,13 +14,18 @@ Expulser / bannir (beta, boutons de la page hote ; ce module ne fait que tenir l
   - bannir : l'adresse est refusee jusqu'a « Readmettre » (cet ami) ou « Nouveau code » (tout le monde) ; la liste est
     enregistree avec le code (config/session.json, cle "banned") et survit au redemarrage du lanceur hote.
   - ce PC (127.0.0.1, ::1) ne peut jamais etre expulse ni banni.
-Sans expulsion ni bannissement (beta decochee), tout se passe exactement comme avant (fichier session.json compris)."""
+Sans expulsion ni bannissement (beta decochee), tout se passe exactement comme avant (fichier session.json compris).
+
+Invitations Discord (beta, engine/discord_invite.py) : a la place du code, un jeton d'invitation valide est accepte
+(usage unique, 10 min, lie ensuite a l'adresse qui l'a utilise ; memoire seulement). Oublies a « Nouveau code » ;
+l'adresse expulsee ou bannie perd son jeton. Sans invitation, rien ne change."""
 import ipaddress
 import secrets
 import threading
 import time
 
 from . import settings
+from .discord_invite import InviteTokens, is_token
 
 SETTINGS = "session.json"
 ADMIT_FOR = 15.0
@@ -75,6 +80,7 @@ class SessionAccess:
         self._admitted = {}            # ip -> dernier passage avec le bon code
         self._refused = {}             # ip -> (moment, raison)
         self._kicked = {}              # ip -> (moment, nom) : expulses (refuses KICK_FOR s, rien d'enregistre)
+        self.tokens = InviteTokens()   # beta : jetons d'invitation Discord (memoire seulement)
         if len(self._code) != 6:
             self._code = new_code()
             self._banned.clear()       # nouveau code : plus personne de banni (comme « Nouveau code »)
@@ -102,6 +108,7 @@ class SessionAccess:
             self._kicked.clear()
             had_banned = len(self._banned)
             self._banned.clear()          # nouveau code : la liste noire est videe (tout le monde doit retaper le code)
+        self.tokens.clear()               # et les invitations Discord ne valent plus rien
         ok = self._save()
         return {"ok": True, "message": "nouveau code de session : %s %s%s%s" % (code[:3], code[3:],
                 (" (%d banni%s readmis)" % (had_banned, "s" if had_banned > 1 else "")) if had_banned else "",
@@ -129,6 +136,7 @@ class SessionAccess:
             self._kicked[ip] = (now, name)                # le refus « retire » vaut aussi pour un banni
             if ban:
                 self._banned[ip] = {"name": name, "since": time.strftime("%Y-%m-%d %H:%M")}
+        self.tokens.forget_ip(ip)                         # son invitation Discord ne vaut plus
         ok = self._save() if ban else True
         who = name or ip
         if ban:
@@ -159,6 +167,8 @@ class SessionAccess:
 
     def check(self, ip, code):
         """Appele par le canal des roles a chaque demande d'un ami. Vrai si le code est bon (l'adresse est alors admise)."""
+        raw = str(code or "").strip()
+        invite = is_token(raw)                        # beta : jeton d'invitation Discord a la place du code
         code = clean_code(code)
         now = time.monotonic()
         key = norm_ip(ip)
@@ -169,12 +179,16 @@ class SessionAccess:
                 return False
             if k is not None:
                 del self._kicked[key]                 # expulsion terminee : il peut revenir avec le code
-            if code and secrets.compare_digest(code, self._code):
+            if invite:
+                ok = self.tokens.check(key, raw)
+            else:
+                ok = bool(code) and secrets.compare_digest(code, self._code)
+            if ok:
                 self._admitted[ip] = now
                 self._refused.pop(ip, None)
                 return True
             self._admitted.pop(ip, None)
-            self._refused[ip] = (now, "code faux" if code else "pas de code")
+            self._refused[ip] = (now, "code faux" if code or invite else "pas de code")
             return False
 
     def allowed(self, ip):

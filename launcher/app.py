@@ -26,6 +26,7 @@ from engine import profiles
 from engine import profile_net
 from engine import demarrage
 from engine import journaux
+from engine import discord_invite
 from engine.emulators.cemu import profiles as cemu_profiles
 from engine import places as places_mod
 from engine import pad_states as pad_states_mod
@@ -417,6 +418,26 @@ class Api:
     def set_rumble_on(self, on):                          # beta : case « Vibrations » (onglet Avance)
         return self._host().set_rumble_on(bool(on))
 
+    # ---- beta : invitations Discord (onglet Avance des pages hote et ami) ----
+    def host_discord_state(self):
+        return self._host().discord_state().get("discord") or {"on": False, "beta": False}
+
+    def host_discord_set(self, on):
+        r = self._host().set_discord_on(bool(on))
+        return dict(self._host().discord_state().get("discord") or {}, **r)
+
+    def friend_discord_state(self):
+        if not profile.get_beta(settings.CONFIG_DIR):
+            return {"on": False, "beta": False}
+        return self._friend().discord_state()
+
+    def friend_discord_set(self, on):
+        r = self._friend().set_discord_on(bool(on))
+        return dict(r, **{k: v for k, v in self._friend().discord_state().items() if k != "message"})
+
+    def friend_discord_answer(self, yes):                 # « Rejoindre la partie de <hote> ? » Oui / Non
+        return self._friend().discord_answer(bool(yes))
+
     def host_check(self):                                # premier lancement guide (etape B) : test du PC hote
         """Ne lance PAS le moteur hote (ni Cemu, ni serveur) : lecture seule. {"lines", "counts", "report"}."""
         try:
@@ -567,6 +588,11 @@ class Api:
 
 
 def main():
+    # beta (invitations Discord) : une seule fenetre. Ouvert par Discord (« Rejoindre ») alors qu'un lanceur tourne
+    # deja : on se ferme tout de suite, l'invitation arrive au lanceur deja ouvert (evenement ACTIVITY_JOIN).
+    first = discord_invite.claim_instance()
+    if not first and discord_invite.launched_by_discord():
+        return
     updater.mark_started(HERE, settings.CONFIG_DIR)     # « cette version demarre » (verifie apres une mise a jour)
     try:          # etape 15 bis (beta) : config\\journaux\\lanceur.txt (plantage Python avec la trace complete)
         if profile.get_beta(settings.CONFIG_DIR):

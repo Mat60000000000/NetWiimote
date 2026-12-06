@@ -20,6 +20,7 @@ from .roles import PORT as ROLES_PORT, RolesServer
 from .stream import StreamManager
 from .update_pack import UpdatePack, files as launcher_files, content_id as launcher_id, SIGNATURE
 from . import signature_maj
+from . import discord_rpc, discord_invite
 
 POLL = 2.0
 HOST_SETTINGS = "hote.json"
@@ -28,7 +29,8 @@ HOST_SETTINGS = "hote.json"
 HOST_DEFAULTS = {"relay_on": False, "gamepad_profile": "Ami DSU relais",
                  "local_pad_on": False, "local_profile": "Hote DSU local",     # Mes manettes (sc2dsu sur ce PC)
                  "protect_wiimotes": True,       # Wiimotes reseau : seulement les amis admis par le code de session
-                 "rumble_on": True}              # beta : vibration du jeu sur chaque place Wiimote (commande rumble de Cemu)
+                 "rumble_on": True,              # beta : vibration du jeu sur chaque place Wiimote (commande rumble de Cemu)
+                 "discord_on": False}            # beta : « Invitations Discord » (statut avec « Rejoindre »)
 RUMBLE_EVERY = 2.0         # beta : au plus un envoi « rumble N on|off » par place toutes les 2 s
 GP_RETURN_AFTER = 20.0     # beta : l'ami qui a le GamePad est parti depuis 20 s -> le GamePad revient a la manette de l'hote
 GP_DONE_SHOWN = 60.0       # beta : message « GamePad rendu a l'hote » affiche 60 s
@@ -99,6 +101,10 @@ class Engine:
         self._rumble_sent = {}
         self._rumble_old_cemu = False
         self._rumble_error = None
+        # beta « Invitations Discord » : client cree a la premiere case cochee ; groupe tire au hasard par lancement
+        self._discord = None
+        self._discord_party = discord_invite.new_party_id()
+        self._discord_info = {}
         # amis autorises pour leurs Wiimotes : ip -> derniere admission. Une admission qui expire (15 s sans demande :
         # lanceur ami fige, mise a jour en cours) ou un redemarrage du lanceur hote ne coupe plus leurs Wiimotes
         # (Cemu les lachait, puis refaisait le reglage du MotionPlus : message dans le jeu). Vide au Nouveau code.
@@ -208,7 +214,7 @@ class Engine:
                      "protect": self._protection_state(cemu)},
                     **self._players(cemu, rstate), **self._gp_state(cemu, rstate), **self._kick_state(),
                     **self._rumble_state(cemu), **self._cemu_backup_state(),
-                    **self._release_state())
+                    **self._release_state(), **self._discord_state())
 
     def _gp_state(self, cemu, rstate):
         if not self._beta_on():
@@ -447,6 +453,53 @@ class Engine:
             self._rumble_sent = {}                     # envoye tout de suite
         self._wake.set()
         return self._reply({"ok": True, "message": "Vibrations des Wiimotes : %s" % ("activees" if on else "coupees")})
+
+    # ---- beta : « Invitations Discord » (case de l'onglet Avance, decochee par defaut) ----
+    def set_discord_on(self, on):
+        """Reglage enregistre (config/hote.json) ; presence mise a jour par _sync_discord (~1 s)."""
+        if not self._beta_on():
+            return self._reply({"ok": False, "message": "Invitations Discord : mode bêta seulement"})
+        on = bool(on)
+        data = settings.load(HOST_SETTINGS, HOST_DEFAULTS, self._config_dir)
+        data["discord_on"] = on
+        settings.save(HOST_SETTINGS, data, self._config_dir)
+        if not on and self._discord is not None:
+            self._discord.update(False)
+        self._wake.set()
+        return self._reply({"ok": True, "message": "Invitations Discord : %s" % (
+            "statut « En partie » avec « Rejoindre » (si Discord est ouvert)" if on else "statut retiré")})
+
+    def _discord_on(self):
+        return bool(settings.load(HOST_SETTINGS, HOST_DEFAULTS, self._config_dir).get("discord_on", False))
+
+    def _sync_discord(self):
+        """Case cochee (beta) et lanceur hote ouvert : statut Discord avec le nombre de joueurs et un secret SANS le
+        code de session (adresse:port|jeton d'invitation). Sinon : statut retire. Ne bloque jamais."""
+        want = self._running and self._beta_on() and self._discord_on()
+        if not want:
+            if self._discord is not None:
+                self._discord.update(False)
+            return
+        if self._discord is None:
+            self._discord = discord_rpc.DiscordRpc()
+        addr, source = discord_invite.pick_address(self._roles.last_local_addr)
+        players = 1 + len([ip for ip in self._access.state()["admitted"] if not is_local(ip)])
+        activity = discord_invite.host_activity(addr, ROLES_PORT, self._access.tokens, players, self._discord_party)
+        self._discord.update(True, activity)
+        with self._lock:
+            self._discord_info = {"addr": addr, "source": source, "players": min(players, discord_invite.PARTY_MAX)}
+
+    def discord_state(self):                         # page hote : case « Invitations Discord » (lecture legere)
+        return self._discord_state()
+
+    def _discord_state(self):
+        if not self._beta_on():
+            return {}                                # beta decochee : reponse identique a avant
+        st = self._discord.state() if self._discord is not None else {"connected": False, "ready": False, "error": None}
+        with self._lock:
+            info = dict(self._discord_info)
+        return {"discord": dict(info, on=self._discord_on(), connected=st["connected"], ready=st["ready"],
+                                error=st["error"])}
 
     def _rumble_on(self):
         return bool(settings.load(HOST_SETTINGS, HOST_DEFAULTS, self._config_dir).get("rumble_on", True))
@@ -1003,6 +1056,8 @@ class Engine:
         self._wake.set()
         self.stop_relay(remember=False)
         self._local.close()                       # sc2dsu arrete seulement s'il a ete lance par le lanceur
+        if self._discord is not None:
+            self._discord.close()                 # beta : statut Discord retire
         self._stream.close()                      # arrete ffmpeg et MediaMTX
         self._roles.close()
 
@@ -1151,6 +1206,10 @@ class Engine:
                 except Exception as e:                # ne jamais arreter l'interrogation de Cemu
                     with self._lock:
                         self._rumble_error = "erreur interne %s: %s" % (type(e).__name__, e)
+                try:
+                    self._sync_discord()             # beta : statut Discord (invitations)
+                except Exception:                     # ne jamais arreter l'interrogation de Cemu
+                    pass
                 try:
                     self._gamepad_watch(st)          # beta : retour automatique du GamePad a l'hote
                 except Exception as e:                # ne jamais arreter l'interrogation de Cemu

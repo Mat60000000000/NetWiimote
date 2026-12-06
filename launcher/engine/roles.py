@@ -22,6 +22,7 @@ import ipaddress
 import json
 import os
 import socket
+import sys
 import threading
 import time
 import urllib.error
@@ -30,6 +31,8 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from . import update_pack
+from . import journaux
+from .discord_invite import is_token
 
 PORT = 26792
 LOCAL = ["127.0.0.0/8"]           # ce PC : toujours accepte
@@ -37,6 +40,18 @@ ALLOWED = LOCAL                   # par defaut (tests) ; le lanceur hote donne F
 MAX_PROFILE_META = 16 * 1024      # POST /profile (beta) : textes du profil
 MAX_PROFILE_IMAGE = 64 * 1024     # POST /profile/image (beta) : une image
 SEEN_FOR = 5.0          # un ami est "connecte" s'il a demande dans les 5 dernieres secondes
+
+
+def trace_line(ip, name, code, ok, slots, offer=None, why=""):
+    """Une ligne pour le journal (beta) : jamais le code ni le jeton en entier (4 premiers caracteres)."""
+    code = str(code or "").strip()
+    kind = "jeton" if is_token(code) else ("code" if code else "sans code")
+    shown = (code[:4] + "...") if code else "-"
+    place = ",".join(str(s) for s in slots) if slots else "aucune"
+    if offer is not None:
+        place += " (proposees : %s)" % offer
+    return "ami %s pseudo=%r %s %s : %s%s, places %s" % (ip, name, kind, shown, "accepte" if ok else "REFUSE",
+                                                       (" (%s)" % why) if why else "", place)
 
 
 def allowed(ip, networks=ALLOWED):
@@ -131,6 +146,8 @@ class RolesServer:
         # beta « Liberer » une Wiimote : release_fn(ip) -> [ponts a liberer pour cet ami] (engine/core.py) ; None = rien
         self.release_fn = None
         self._mtx_refused = {}                # ip -> moment ou MediaMTX a refuse de la laisser regarder
+        self.last_local_addr = None           # beta (invitations Discord) : adresse de CE PC qu'un ami a utilisee
+        self._traced = {}                     # beta : ip -> derniere ligne ecrite dans le journal (une ligne par changement)
         self._srv = None
         self.error = None
         try:
@@ -171,6 +188,7 @@ class RolesServer:
                 name, slots, dsu, code, want = parse_request(url.query)
                 if server._access is not None and not server._access.check(ip, code):
                     gone = server._access.removed(ip) if hasattr(server._access, "removed") else None
+                    server.trace(ip, trace_line(ip, name, code, False, slots, why=gone or ("code faux" if code else "code manquant")))
                     if gone:                   # expulse / banni par l'hote (beta) : refus marque « retire »
                         with server._lock:
                             server._friends.pop(ip, None)
@@ -178,6 +196,11 @@ class RolesServer:
                                                 "error": "tu as ete retire de la session par l'hote"})
                     return self._send(403, {"ok": False, "bad_code": True,
                                             "error": "code de session faux" if code else "code de session manquant"})
+                if not allowed(ip, LOCAL):     # beta (invitations Discord) : l'adresse par laquelle les amis arrivent
+                    try:
+                        server.last_local_addr = self.connection.getsockname()[0]
+                    except (OSError, IndexError):
+                        pass
                 update = server._update.info() if server._update is not None else None
                 if update and parse_proto(url.query) < update["min_protocol"]:
                     return self._send(426, {"ok": False, "update_required": True, "update": update,
@@ -227,6 +250,7 @@ class RolesServer:
                                            "gamepad": bool((answer.get("gamepad") or {}).get("you"))}
                     if can_release:
                         server._friends[ip]["can_release"] = True
+                server.trace(ip, trace_line(ip, name, code, True, slots, answer.get("slot_offer")))
                 self._send(200, answer)
 
             def _hub(self):
@@ -372,6 +396,21 @@ class RolesServer:
         """Beta (Expulser / Bannir) : l'ami de cette adresse n'est plus dans la liste (ses ponts annonces non plus)."""
         with self._lock:
             return self._friends.pop(ip, None) is not None
+
+    def trace(self, ip, line):
+        """Beta : ecrit la ligne dans config\journaux\lanceur.txt (installe seulement si la beta est cochee au
+        demarrage), seulement quand elle change pour cet ami. Silencieux en cas d'erreur."""
+        try:
+            tee = sys.stderr
+            if not isinstance(tee, journaux._Tee):
+                return
+            with self._lock:
+                if self._traced.get(ip) == line:
+                    return
+                self._traced[ip] = line
+            tee._j.write("roles : " + line)
+        except Exception:
+            pass
 
     def state(self):
         now = time.monotonic()

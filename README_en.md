@@ -52,6 +52,12 @@ Get-FileHash .\NetWiimote_Setup.exe -Algorithm SHA256
 Friends update in one click when the host has a newer version; settings and the previous version are kept.
 *Coming soon:* **signed updates** (the launcher checks the author's signature before installing).
 
+## Discord invites (beta)
+Off by default. Host: tick **"Invitations Discord (bêta)"**; friend: tick **"Accepter les invitations Discord (bêta)"**
+(Advanced tab). The Discord app must be open on both PCs. To invite: open the chat with your friend, click **+** then
+**Invite to join NetWiimote**. Your session code is never shown in your Discord status (the invite holds a one-time
+token, valid 10 minutes).
+
 ## Limits
 Beta, tested up to 3 players; not tested with 4 players or more. Rumble is in beta and has not been tested remotely
 yet. Windows only, private network needed for remote play.

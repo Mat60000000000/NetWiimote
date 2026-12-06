@@ -46,6 +46,7 @@ from . import settings
 from .roles import RolesClient, PORT as ROLES_PORT
 from . import profile as beta_profile
 from .profile_net import ProfileSync
+from . import discord_rpc, discord_invite
 
 SLOT_WAIT = 5.0          # beta : attente du numero de pont propose par l'hote, puis ancienne methode (premier numero, +1)
 FULL_TEXT = "Partie pleine : plus de place Wiimote"
@@ -63,7 +64,11 @@ DEFAULTS = {"host": "", "pseudo": "", "first_slot": 2, "use_steam": True, "gamep
             "auto_search": True,          # recherche automatique des Wiimotes (decochable pour un test)
             "gamepad_smooth": True,       # option Fluide de la fenetre (reserve d'une image, ~20 ms)
             "view_mode": "auto",          # fenetre montree : auto (GamePad si je l'ai, sinon TV), tv, gamepad
-            "quality": {}}                # qualite voulue par ecran, ex. {"tv": "1440p"} ; absent = 1080p (ou normale)
+            "quality": {},                # qualite voulue par ecran, ex. {"tv": "1440p"} ; absent = 1080p (ou normale)
+            "discord_on": False}          # beta : « Accepter les invitations Discord »
+DISCORD_BAD = "Invitation Discord illisible : demande à ton ami de t'inviter à nouveau."
+DISCORD_REFUSED = ("L'hôte a refusé l'invitation Discord (déjà utilisée ou plus de 10 minutes) : demande-lui une "
+                   "nouvelle invitation, ou tape son code de session.")
 VIEW_MODES = ("auto", "tv", "gamepad")
 BRIDGE_RESTART = 3.0     # pont arrete : relance au bout de 3 s
 RELEASE_NEXT_FOR = 30.0  # beta « Liberer » : la prochaine Wiimote trouvee pendant 30 s est laissee (numero de barre change)
@@ -403,7 +408,8 @@ def query_dsu_pads(port=DSU_PORT, timeout=0.4):
 # ---------------------------------------------------------------- moteur ami
 class Friend:
     def __init__(self, launcher_dir=LAUNCHER_DIR, config_dir=settings.CONFIG_DIR,
-                 python_cmd=None, sc2dsu_cmd=None, sc2dsu_running=None, sc2dsu_wait=SC2DSU_WAIT, dsu_port=DSU_PORT):
+                 python_cmd=None, sc2dsu_cmd=None, sc2dsu_running=None, sc2dsu_wait=SC2DSU_WAIT, dsu_port=DSU_PORT,
+                 discord_reg=None, discord_opener=None):
         self._dir = launcher_dir
         self._config_dir = config_dir
         self._python_forced = python_cmd                # tests : commande Python imposee
@@ -454,6 +460,15 @@ class Friend:
         self._view = None                               # ecran que je regarde (ou vais regarder) : "gamepad", "tv" ou None
         self._view_ready = False                        # son flux, dans ma qualite, est deja envoye par l'hote
         self._running = True
+        # beta « Invitations Discord » : jeton d'invitation de la session en cours (memoire seulement, jamais enregistre),
+        # invitation recue en attente de Oui/Non, registre et tube remplacables (bancs)
+        self._invite = None
+        self._discord = None
+        self._discord_reg, self._discord_opener = discord_reg, discord_opener
+        self._discord_pending = None
+        self._discord_msg = None
+        self._discord_checked = False
+        self._discord_sync()
         threading.Thread(target=self._monitor, name="FriendMonitor", daemon=True).start()
 
     # ---- ordres ----
@@ -548,6 +563,8 @@ class Friend:
                                 for b in state["bridges"]]
             if state["bridges"]:
                 state["wiimote_summary"] = {"level": "error", "text": "Wiimote refusee par l'hote : " + REFUSED_TEXT}
+        if self._beta_on():                          # beta seulement : sinon reponse identique a avant
+            state["discord"] = self.discord_state(refused)
         return state
 
     # ---- GamePad : canal des roles + fenetre automatique ----
@@ -653,7 +670,7 @@ class Friend:
                     words.append("%d:%s" % (w.slot, "perdue" if kind in ("lost", "searching", "dead") else "ok"))
                 if words:
                     extra["wm"] = ",".join(words)
-            return self._settings.get("pseudo", ""), slots, steam, self._settings.get("code", ""), want, extra
+            return self._settings.get("pseudo", ""), slots, steam, self._session_code(), want, extra
 
     def _beta_on(self):
         return beta_profile.get_beta(self._config_dir)
@@ -977,7 +994,7 @@ class Friend:
         """Bouton « Mettre a jour » : toujours utilisable (meme si l'hote refuse ce lanceur). Pendant une session, le
         Quitter propre (ponts, recherche, agent DSU, fenetres) est fait juste avant le remplacement des fichiers."""
         with self._lock:
-            roles, host, code = self._roles, self._roles_host, self._settings.get("code", "")
+            roles, host, code = self._roles, self._roles_host, self._session_code()
         info = roles.update_info()[0] if roles is not None else None
         if not info:
             return self._reply({"ok": False, "message": "version de l'hote inconnue : clique d'abord sur Rejoindre"})
@@ -1004,6 +1021,7 @@ class Friend:
             return self._reply({"ok": False, "message": "code de session : tape les 6 chiffres donnes par l'hote"})
         with self._lock:
             self._settings["code"] = code
+            self._invite = None                          # le code tape remplace l'invitation Discord
             data = dict(self._settings)
         settings.save("ami.json", data, self._config_dir)
         return self._reply({"ok": True, "message": "nouveau code envoye a l'hote : ta manette repart des qu'il l'accepte"})
@@ -1109,11 +1127,14 @@ class Friend:
         if sum(1 for w in wiimotes if w is None) > 1:
             return self._reply({"ok": False, "message": "plusieurs Wiimotes sans numero d'interface (appairees en Bluetooth) : "
                                 "le pont ne sait pas encore les distinguer, coches-en une seule"})
+        invite = str(code or "").strip() if discord_invite.is_token(str(code or "")) else None   # beta : jeton Discord
         code = "".join(c for c in str(code or "") if c.isdigit())
-        if len(code) != 6:
+        if invite is None and len(code) != 6:
             return self._reply({"ok": False, "message": "code de session : tape les 6 chiffres donnes par l'hote"})
-        self.save_settings(host=h, pseudo=pseudo, first_slot=first, use_steam=use_steam, code=code)
+        # jeton d'invitation : garde en memoire seulement (le code enregistre reste l'ancien)
+        self.save_settings(host=h, pseudo=pseudo, first_slot=first, use_steam=use_steam, code=None if invite else code)
         with self._lock:
+            self._invite = invite
             self._removed = None                       # nouveau Rejoindre : l'ancien message « retire » s'efface
             self._released, self._released_ifaces, self._release_next = {}, set(), []   # « libere par l'hote » oublie
             self._phase = "joining"
@@ -1130,7 +1151,7 @@ class Friend:
             self.profile_sync = None
             if self.profile_store is not None:          # beta : profil envoye une fois au Rejoindre, puis a chaque changement
                 self.profile_sync = ProfileSync(self.profile_store, h, ROLES_PORT,
-                                                lambda: (self._settings.get("pseudo", ""), self._settings.get("code", "")),
+                                                lambda: (self._settings.get("pseudo", ""), self._session_code()),
                                                 self._beta_on)
             # Wiimotes trouvees mais decochees avant Rejoindre : l'ami n'en veut pas, la recherche auto les laisse
             self._excluded = {w["interface"] for w in self._search["wiimotes"]
@@ -1227,7 +1248,89 @@ class Friend:
     def close(self):
         self._running = False
         self._cancel.set()
+        if self._discord is not None:
+            self._discord.close()
         self._stop_all()
+
+    # ---- beta : « Accepter les invitations Discord » ----
+    def _session_code(self):
+        """Ce qui part dans le champ « code » vers l'hote : le jeton d'invitation Discord s'il y en a un, sinon le code."""
+        with self._lock:
+            return self._invite or self._settings.get("code", "")
+
+    def set_discord_on(self, on):
+        """Case cochee : protocole discord-<ID>:// (HKCU) vers CE lanceur + ecoute des invitations ; decochee : cle
+        supprimee, plus de connexion au tube de Discord."""
+        if not self._beta_on():
+            return self._reply({"ok": False, "message": "Invitations Discord : mode bêta seulement"})
+        on = bool(on)
+        with self._lock:
+            self._settings["discord_on"] = on
+            data = dict(self._settings)
+            if not on:
+                self._discord_pending = None
+            self._discord_msg = None
+        settings.save("ami.json", data, self._config_dir)
+        r = discord_invite.protocol_set(on, reg=self._discord_reg, launcher_dir=self._dir)
+        self._discord_checked = on
+        self._discord_sync()
+        return self._reply(r)
+
+    def _discord_sync(self):
+        try:
+            want = self._running and bool(self._settings.get("discord_on")) and self._beta_on()
+            if not want:
+                if self._discord is not None:
+                    self._discord.update(False)
+                return
+            if not self._discord_checked:            # au lancement : la cle doit ouvrir CE lanceur (dossier deplace ?)
+                self._discord_checked = True
+                st = discord_invite.protocol_state(self._discord_reg, self._dir)
+                if not st["on"] or st["stale"]:
+                    discord_invite.protocol_set(True, reg=self._discord_reg, launcher_dir=self._dir)
+            if self._discord is None:
+                self._discord = discord_rpc.DiscordRpc(on_join=self._on_discord_join, opener=self._discord_opener)
+            self._discord.update(True, None, join=True)
+        except Exception:
+            pass
+
+    def _on_discord_join(self, secret):
+        """Evenement ACTIVITY_JOIN (fil de Discord) : rien n'est fait sans le Oui de l'ami. Secret jamais journalise."""
+        parsed = discord_invite.parse_secret(secret)
+        with self._lock:
+            if parsed is None:
+                self._discord_pending, self._discord_msg = None, DISCORD_BAD
+            else:
+                self._discord_pending = {"host": parsed[0], "port": parsed[1], "token": parsed[2]}
+                self._discord_msg = None
+
+    def discord_state(self, refused=False):
+        self._discord_sync()
+        st = self._discord.state() if self._discord is not None else {"connected": False, "ready": False}
+        with self._lock:
+            pend = self._discord_pending
+            msg = self._discord_msg
+            if refused and self._invite:
+                msg = DISCORD_REFUSED
+            return {"on": bool(self._settings.get("discord_on")), "connected": st["connected"], "ready": st["ready"],
+                    "pending": {"host": pend["host"]} if pend else None, "message": msg}
+
+    def discord_answer(self, yes):
+        """Reponse a « Rejoindre la partie de <hote> ? ». Oui : {"ok", "host", "code"} (la page remplit les champs et
+        clique sur Rejoindre). Le jeton va seulement a la page, jamais dans un message."""
+        with self._lock:
+            pend, self._discord_pending = self._discord_pending, None
+            if pend is not None and not yes:
+                self._discord_msg = "Invitation Discord refusée."
+        if pend is None:
+            return {"ok": False, "message": "aucune invitation Discord en attente"}
+        if not yes:
+            return {"ok": True, "message": "Invitation Discord refusée."}
+        if self._phase != "idle":
+            with self._lock:
+                self._discord_msg = "Invitation Discord : quitte d'abord la partie en cours, puis demande une nouvelle invitation."
+            return {"ok": False, "message": self._discord_msg}
+        return {"ok": True, "host": pend["host"], "code": pend["token"], "message": "connexion à %s..." % pend["host"]}
 
     # ---- interne ----
     def _reply(self, r):

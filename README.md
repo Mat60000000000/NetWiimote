@@ -134,6 +134,19 @@ poser, et le lanceur vérifiera ce cachet avant d'installer.
 
 ---
 
+## Invitations Discord (bêta)
+
+Tu peux inviter un ami depuis Discord au lieu de lui donner l'adresse et le code. C'est désactivé par défaut :
+- l'hôte coche **« Invitations Discord (bêta) »** (onglet Avancé de la page hôte) ;
+- l'ami coche **« Accepter les invitations Discord (bêta) »** (onglet Avancé de la page « Rejoindre »).
+
+L'application Discord doit être ouverte sur les deux PC (pas le site web). Pour inviter : ouvre la conversation avec
+ton ami, clique sur **+** puis **Inviter à rejoindre NetWiimote**. L'ami clique sur « Rejoindre », confirme, et le
+lanceur se connecte tout seul. Le code de session ne s'affiche jamais dans ton statut Discord : l'invitation
+contient un jeton à usage unique, valable 10 minutes.
+
+---
+
 ## Limites (honnêtement)
 
 - **Bêta** : testé jusqu'à **3 joueurs** ; non testé à 4 joueurs ou plus.

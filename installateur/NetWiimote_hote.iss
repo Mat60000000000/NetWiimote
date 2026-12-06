@@ -747,6 +747,23 @@ begin
   end;
 end;
 
+procedure RemoveDiscordProtocol(App: String);
+var
+  V: String;
+begin
+  // beta : protocole discord-1579251571752050708:// de la case "Accepter les invitations Discord" (HKCU, compte
+  // courant). Retire seulement si sa commande ouvre CE dossier ("<App>\app.py") : jamais celui d'une autre installation.
+  if RegQueryStringValue(HKCU, 'Software\Classes\discord-1579251571752050708\shell\open\command', '', V) then begin
+    if Pos('"' + Lowercase(AddBackslash(App) + 'app.py') + '"', Lowercase(V)) > 0 then begin
+      if RegDeleteKeyIncludingSubkeys(HKCU, 'Software\Classes\discord-1579251571752050708') then
+        Log('protocole Discord retire : ' + V)
+      else
+        Log('protocole Discord : suppression impossible : ' + V);
+    end else
+      Log('protocole Discord d''une autre installation, garde : ' + V);
+  end;
+end;
+
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
   App: String;
@@ -764,6 +781,7 @@ begin
     RemoveFromPath(App + '\sc2dsu');
     RemoveFromPath(App + '\tools\ffmpeg\bin');
     RemoveStartupEntry(App);
+    RemoveDiscordProtocol(App);
   end;
   if CurUninstallStep = usPostUninstall then begin
     if not SafeApp(App) then
