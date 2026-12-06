@@ -146,6 +146,7 @@ input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--accent); v
 .beta-only { display: none !important; }
 body.beta-on .beta-only { display: initial !important; }
 body.beta-on section.beta-only, body.beta-on div.beta-only { display: block !important; }
+body.beta-on details.beta-only { display: block !important; }   /* etape 15 bis : volet Journal precedent */
 
 .about a:hover { text-decoration: underline; }
 

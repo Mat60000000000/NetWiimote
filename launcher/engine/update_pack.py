@@ -23,9 +23,11 @@ PROTOCOL = 2
 MIN_PROTOCOL = 1
 DOSSIER = "NetWiimote_ami"                       # dossier racine dans le zip
 DEFAULT_HOST = ""        # adresse de l'hote : plus pre-remplie (5d-bis), l'ami tape celle que l'hote lui donne
-EXCLUS_DOSSIERS = {"config", "__pycache__", ".git", "ancienne_version", "maj_tmp"}
+EXCLUS_DOSSIERS = {"config", "__pycache__", ".git", "ancienne_version", "maj_tmp", "outils"}   # outils : signature (5c)
 EXCLUS_EXT = {".pyc", ".pyo", ".log", ".bak"}
-EXCLUS_NOMS = {"installation.txt", "version.txt", "LISEZ_MOI.txt"}   # journal, et fichiers ecrits par le zip lui-meme
+EXCLUS_NOMS = {"installation.txt", "version.txt", "LISEZ_MOI.txt",   # journal, et fichiers ecrits par le zip lui-meme
+               "SIGNATURE.json"}    # 5c : hors de l'empreinte qu'il protege ; ajoute a part dans le zip (build)
+SIGNATURE = "SIGNATURE.json"
 # a la RACINE seulement : propre a l'installation par le setup (Python embarque, sc2dsu telecharge, desinstalleur,
 # raccourci de secours) ou inutile aux amis (maquette) : jamais dans le paquet, jamais copie, supprime ni compte dans
 # l'empreinte (01/12/2026 : une mise a jour supprimait python\ et unins000.* d'une installation par le setup)
@@ -167,6 +169,9 @@ def build(root, host=DEFAULT_HOST):
             z.writestr(DOSSIER + "/config/apropos.json", json.dumps({"createur": "Mat60", "liens": []}, indent=2) + "\n")
         z.writestr(DOSSIER + "/LISEZ_MOI.txt", NOTICE.replace("\n", "\r\n").encode("utf-8-sig"))
         z.writestr(DOSSIER + "/version.txt", "%s\n%s\n" % (version, ident))
+        sig = os.path.join(root, SIGNATURE)          # 5c : signature de cette version (verifiee par l'ami)
+        if os.path.isfile(sig):
+            z.write(sig, DOSSIER + "/" + SIGNATURE)
     data = buf.getvalue()
     with zipfile.ZipFile(io.BytesIO(data)) as z:
         names = set(z.namelist())
@@ -196,11 +201,19 @@ class UpdatePack:
         self._checked = now
         try:
             ident = content_id(self.root)
-            if ident != self._ident or self._data is None:
+            try:                                       # SIGNATURE.json hors de l'empreinte : suivi a part
+                with open(os.path.join(self.root, SIGNATURE), "rb") as f:
+                    sig = hashlib.sha256(f.read()).hexdigest()
+            except OSError:
+                sig = None
+            if ident != self._ident or self._data is None or sig != getattr(self, "_sig", None):
+                self._sig = sig
                 data, version, ident, n = build(self.root)
                 self._data, self._ident = data, ident
                 self._info = {"version": version, "id": ident, "size": len(data),
-                              "sha256": hashlib.sha256(data).hexdigest(), "protocol": PROTOCOL, "min_protocol": MIN_PROTOCOL}
+                              "sha256": hashlib.sha256(data).hexdigest(), "protocol": PROTOCOL, "min_protocol": MIN_PROTOCOL,
+                              # indication seulement (l'ami verifie lui-meme la signature apres le telechargement)
+                              "signee": sig is not None}
             self.error = None
         except (OSError, ValueError) as e:
             self.error = str(e)

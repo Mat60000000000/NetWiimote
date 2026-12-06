@@ -475,8 +475,19 @@ function renderStream(st) {
   }
 }
 
+// 5c : ligne discrete sur la signature de ce lanceur (aucun bouton, aucun blocage)
+function renderSignature(s) {
+  const p = $("signature-line");
+  if (!p) return;
+  if (!s) { p.textContent = ""; p.className = "small muted hidden"; return; }
+  if (s.etat === "officielle") { p.textContent = "Version officielle signée (" + s.version + ")"; p.className = "small muted"; }
+  else if (s.etat === "fausse") { p.textContent = "Signature invalide"; p.title = s.raison || ""; p.className = "small error"; }
+  else { p.textContent = "Version de test (non signée)"; p.className = "small muted"; }
+}
+
 async function refresh() {
   const st = await api.get_state();
+  renderSignature(st.signature);
   renderRelay(st.relay);
   renderSession(st);
   renderRumble(st);
@@ -489,6 +500,16 @@ async function refresh() {
   if (typeof NWTabs !== "undefined") NWTabs.hostState(st);   // onglets beta : places GamePad / Wiimote (rien si decoche)
 }
 
+async function installCemuProfiles() {           // beta (etape 9A) : seulement au clic
+  const btn = $("cemu-profiles-btn"), msg = $("cemu-profiles-msg");
+  btn.disabled = true;
+  try {
+    const r = await api.host_install_cemu_profiles();
+    msg.textContent = r.message;
+    msg.className = "small " + (r.ok ? "ok" : "error");
+  } finally { btn.disabled = false; }
+}
+
 window.addEventListener("pywebviewready", () => {
   api = window.pywebview.api;
   $("local-btn").addEventListener("click", () => order(localOurs ? api.local_pad_stop() : api.local_pad_start()));
@@ -496,6 +517,7 @@ window.addEventListener("pywebviewready", () => {
   $("fw-configure-btn").addEventListener("click", () => order(api.firewall_configure()));
   $("fw-scan-btn").addEventListener("click", () => order(api.firewall_scan()));
   $("fw-clean-btn").addEventListener("click", firewallCleanup);
+  $("cemu-profiles-btn").addEventListener("click", installCemuProfiles);
   $("protect-wiimotes").addEventListener("change", ev => order(api.protect_wiimotes(ev.target.checked)));
   $("new-code-btn").addEventListener("click", () => {
     if (confirm("Nouveau code ? Les amis déjà connectés devront taper le nouveau code.")) order(api.new_session_code());

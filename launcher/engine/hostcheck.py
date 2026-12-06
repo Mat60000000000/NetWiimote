@@ -294,7 +294,8 @@ def run(config_dir=settings.CONFIG_DIR, launcher_dir=LAUNCHER_DIR, appdata=None,
     lines += step("ffmpeg, MediaMTX, sc2dsu", lambda: check_tools(p, launcher_dir))
     lines += step("Dolphin Bar ou Wiimote (sur ce PC)", lambda: check_wiimotes(p))
     counts = {k: sum(1 for l in lines if l["level"] == k) for k in ("ok", "warn", "error")}
-    return {"lines": lines, "counts": counts, "report": make_report(lines)}
+    # nom du compte Windows masque dans les chemins (lignes affichees et rapport copie)
+    return nettest.mask_result({"lines": lines, "counts": counts, "report": make_report(lines)})
 
 
 def make_report(lines):

@@ -1,6 +1,7 @@
 """Mode beta et profil de l'ami (27/11/2026, etapes 1 et 2 du plan « profils »).
 
-- config/beta.json : {"beta": false}. Case « beta » des pages hote et ami ; decochee, rien ne change dans le lanceur.
+- config/beta.json : {"beta": true/false}. Case « beta » des pages hote et ami ; decochee, rien ne change dans le lanceur.
+  Sans beta.json (aucun choix enregistre, installation neuve) : beta ACTIVE (etape 8, BETA_DEFAUT).
 - config/profil/ : profil de l'ami, garde CHEZ LUI (rien n'est envoye sur le reseau a cette etape) :
     profil.json         {"color": id ou null, "symbol": "none" | "star" | ... | "img:<id>"}
     photo.png           photo de profil, deja recadree en rond par la page, 128 x 128
@@ -11,6 +12,7 @@ Le zip ami ne contient pas config/ : le profil n'en sort jamais.
 """
 import base64
 import binascii
+import json
 import os
 import re
 import struct
@@ -79,8 +81,30 @@ def clean_pseudo(name):
     return " ".join(str(name or "").split())[:24]
 
 
+# Etape 8 : la beta est ACTIVE par defaut, seulement quand AUCUN choix n'est enregistre (config/beta.json absent).
+# Un choix enregistre (coche ou decoche, fichier ecrit par la case « Mode beta ») est garde tel quel ; ce defaut
+# n'est jamais ecrit dans beta.json. Fichier present mais illisible : ancien defaut (decochee), rien n'est change.
+BETA_DEFAUT = True
+
+
+def beta_choice(config_dir=settings.CONFIG_DIR):
+    """Choix enregistre : True / False, None si aucun (pas de beta.json), "illisible" si le fichier est abime."""
+    path = os.path.join(config_dir, BETA_FILE)
+    if not os.path.exists(path):
+        return None
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+        return bool(data["beta"]) if isinstance(data, dict) and "beta" in data else "illisible"
+    except (OSError, ValueError):
+        return "illisible"
+
+
 def get_beta(config_dir=settings.CONFIG_DIR):
-    return bool(settings.load(BETA_FILE, {"beta": False}, config_dir)["beta"])
+    c = beta_choice(config_dir)
+    if c is None:
+        return BETA_DEFAUT
+    return False if c == "illisible" else c
 
 
 LED_FILE = "voyants_place.txt"   # lu par wiimote_bridge.py (--led-file) : "1" = voyant de la place (beta)

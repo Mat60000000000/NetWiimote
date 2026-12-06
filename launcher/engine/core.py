@@ -18,7 +18,8 @@ from .emulators.cemu import profiles as cemu_profiles
 from .local_pads import LOCAL_ADDR
 from .roles import PORT as ROLES_PORT, RolesServer
 from .stream import StreamManager
-from .update_pack import UpdatePack
+from .update_pack import UpdatePack, files as launcher_files, content_id as launcher_id, SIGNATURE
+from . import signature_maj
 
 POLL = 2.0
 HOST_SETTINGS = "hote.json"
@@ -63,7 +64,7 @@ def close_result(r, name):
 
 
 class Engine:
-    def __init__(self, config_dir=CONFIG_DIR):
+    def __init__(self, config_dir=CONFIG_DIR, restore=True):
         self._emu = CemuEmulator()                 # seul endroit qui choisit l'emulateur
         self._cemu = self._emu.client              # ordres pas encore passes par l'interface Emulator
         self._firewall = Firewall(config_dir)       # lu tout de suite (registre), modifie seulement sur ordre
@@ -83,6 +84,7 @@ class Engine:
         self._wake = threading.Event()
         # mise a jour en un clic des lanceurs amis : zip fait depuis ce dossier de lanceur, refait quand il change
         self._update_pack = UpdatePack(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        self._sig = {"checked": 0.0, "key": None, "state": None}   # 5c : signature de CE lanceur (ligne discrete)
         self._roles = RolesServer(self.roles_answer, access=self._access,      # canal des roles (code de session verifie)
                                   networks=self._firewall.allowed_networks,   # 5d-bis : reseaux calcules, jamais en dur
                                   update=self._update_pack, udp_count=self._udp_test_count,
@@ -115,13 +117,18 @@ class Engine:
         self._backup_cemu_profiles()
         self._poller = threading.Thread(target=self._poll_loop, name="CemuPoll", daemon=True)
         self._poller.start()
+        # etape 11 : ouvert par Windows (restore=False) -> rien n'est relance tout seul (le reglage reste enregistre)
+        if not restore:
+            if settings.load(HOST_SETTINGS, HOST_DEFAULTS, config_dir)["relay_on"]:
+                self._reply({"ok": True, "message": "ouvert au démarrage de Windows : relais DSU pas relancé "
+                                                    "(clique sur Démarrer quand tu joues)"})
         # relais DSU : redemarre tout seul s'il tournait quand le lanceur a ete ferme
-        if settings.load(HOST_SETTINGS, HOST_DEFAULTS, config_dir)["relay_on"]:
+        elif settings.load(HOST_SETTINGS, HOST_DEFAULTS, config_dir)["relay_on"]:
             r = self.start_relay()
             self._reply({"ok": r["ok"], "message": "relais DSU redemarre automatiquement : " + r["message"]
                          if r["ok"] else "relais DSU non redemarre : " + r["message"]})
-        # Mes manettes : sc2dsu relance s'il avait ete lance par le lanceur
-        if settings.load(HOST_SETTINGS, HOST_DEFAULTS, config_dir)["local_pad_on"]:
+        # Mes manettes : sc2dsu relance s'il avait ete lance par le lanceur (pas quand Windows a ouvert le lanceur)
+        if restore and settings.load(HOST_SETTINGS, HOST_DEFAULTS, config_dir)["local_pad_on"]:
             self._local.start()
 
     # ---- ordres ----
@@ -163,6 +170,29 @@ class Engine:
             data["relay_on"] = on
             settings.save(HOST_SETTINGS, data, self._config_dir)
 
+    def signature_state(self):
+        """Signature de ce lanceur (SIGNATURE.json) : {"etat": officielle|test|fausse, "version", "raison"}.
+        Relue au plus toutes les 10 s, recalculee seulement si l'empreinte ou SIGNATURE.json changent. Aucun blocage."""
+        s = self._sig
+        now = time.monotonic()
+        if s["state"] is not None and now - s["checked"] < 10:
+            return s["state"]
+        s["checked"] = now
+        root = self._update_pack.root
+        try:
+            try:
+                with open(os.path.join(root, SIGNATURE), "rb") as f:
+                    raw = f.read()
+            except OSError:
+                raw = None
+            key = (launcher_id(root), raw)
+            if key != s["key"] or s["state"] is None:
+                r = signature_maj.check(root, launcher_files)
+                s["key"], s["state"] = key, {"etat": r["etat"], "version": r["version"], "raison": r["raison"]}
+        except OSError as e:
+            s["state"] = {"etat": "test", "version": None, "raison": "illisible (%s)" % e}
+        return s["state"]
+
     def get_state(self):
         with self._lock:
             relay = self._relay
@@ -172,6 +202,7 @@ class Engine:
         rstate = relay.state() if relay is not None else {"running": False, "error": None}
         return dict({"cemu": cemu, "relay": rstate, "last_reply": last, "game": game, "emulator": self._emu.name,
                      "features": sorted(self._emu.features()), "stream": self._stream.state(),
+                     "signature": self.signature_state(),
                      "roles": self._roles.state(), "session": self._access.state(),
                      "firewall": self._firewall.state(), "local": self._local.state(),
                      "protect": self._protection_state(cemu)},

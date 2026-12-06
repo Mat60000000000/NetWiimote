@@ -134,6 +134,13 @@ function renderUpdate(u) {
   const s = u.status;
   $("update-status").textContent = s ? s.text : "";
   $("update-status").className = "small " + (s && s.level === "error" ? "error" : "");
+  // signature (etape 5c) : version de test de l'hote = message discret ; fausse ou plus ancienne = avertissement
+  $("update-note").textContent = u.note ? "Version de test de l'hôte (non signée)." : "";
+  $("update-note").classList.toggle("hidden", !u.note);
+  const w = u.warning;
+  $("update-warning").classList.toggle("hidden", !w);
+  $("update-warning-text").textContent = w ? "⚠ " + w.text : "";
+  $("update-anyway-btn").disabled = !!u.busy;
 }
 
 // decodage H.264 annonce par WebView2 (1080p et 4K) : demande au navigateur lui-meme (le lanceur ne peut pas le savoir)
@@ -161,11 +168,13 @@ async function decodeInfo() {
 // bouton « Tester ma connexion et mon PC »
 const TEST_DOT = { ok: "green", warn: "yellow", error: "yellow", info: "gray" };
 let testShown = null;
+let maskAllowed = false;                                 // etape 10 : case « Masquer les adresses » (beta seulement)
 function renderTest(t) {
   if (!t) return;
   $("test-btn").disabled = !!t.busy;
   $("test-status").textContent = t.busy ? (t.progress || "test en cours...") : (t.result ? "test de " + t.result.time : "");
   $("copy-btn").classList.toggle("hidden", !t.result || t.busy);
+  $("mask-label").classList.toggle("hidden", !t.result || t.busy || !maskAllowed);   // etape 10 : beta seulement
   $("test-raw-box").classList.toggle("hidden", !t.result);
   if (!t.result || testShown === t.result.time + t.result.report) return;
   testShown = t.result.time + t.result.report;
@@ -337,8 +346,17 @@ window.addEventListener("pywebviewready", () => {
   $("auto-search").addEventListener("change", ev => order(api.friend_auto_search(ev.target.checked)));
   $("code-btn").addEventListener("click", () => order(api.friend_set_code($("code").value)));
   $("update-btn").addEventListener("click", () => order(api.friend_update()));
+  $("update-anyway-btn").addEventListener("click", () => order(api.friend_update_anyway()));
   $("test-btn").addEventListener("click", async () => order(api.friend_test($("host").value, $("code").value, await decodeInfo())));
   $("copy-btn").addEventListener("click", () => order(api.friend_copy_report()));
+  api.report_mask_get().then(r => {                     // etape 10 : config local ; beta seulement
+    $("mask-box").checked = !!(r && r.on); maskAllowed = !!(r && r.beta); testShown = null; refresh();
+  });
+  $("mask-box").addEventListener("change", async ev => {
+    await api.report_mask_set(ev.target.checked);
+    testShown = null;                                   // le texte affiche change : redessiner
+    refresh();
+  });
   $("gpwin-open").addEventListener("click", () => order(api.friend_gamepad_open()));
   $("gpwin-close").addEventListener("click", () => order(api.friend_gamepad_close()));
   $("gp-display").addEventListener("change", ev => order(api.friend_gamepad_display(parseInt(ev.target.value, 10))));

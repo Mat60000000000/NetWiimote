@@ -9,7 +9,15 @@ min_protocol). Si l'id differe du notre : bandeau « Mise a jour disponible ». 
   4. update_apply.py copie HORS du dossier du lanceur (dossier temporaire) et lance a part, avec un plan.json ;
   5. le lanceur se ferme (fonction exit donnee par l'application) ; update_apply.py remplace les fichiers, garde
      config/, une seule ancienne_version, et relance (INSTALLER_ET_JOUER.bat si requirements.txt a change).
-Au demarrage, la nouvelle version ecrit config/maj_ok.json (mark_started) : update_apply.py sait qu'elle demarre."""
+Au demarrage, la nouvelle version ecrit config/maj_ok.json (mark_started) : update_apply.py sait qu'elle demarre.
+
+Signature (etape 5c, engine/signature_maj.py) : apres l'etape 2, la nouvelle version est verifiee SUR CE PC (l'hote
+n'est pas cru) avec la cle publique officielle :
+  - officielle : on continue ;
+  - test (pas de SIGNATURE.json, versions de developpement de l'hote) : on continue, message discret ;
+  - fausse (signature illisible, cle inconnue ou retiree, fichiers modifies) ou version signee PLUS ANCIENNE que
+    celle installee : arret avant tout remplacement, avertissement ; « Mettre a jour quand meme » (start(force=True))
+    relance pour CETTE version de l'hote seulement (meme empreinte)."""
 import hashlib
 import http.client
 import io
@@ -28,6 +36,7 @@ import zipfile
 
 from . import update_pack
 from . import procs
+from . import signature_maj
 
 PORT = 26792
 TMP = "maj_tmp"
@@ -37,7 +46,9 @@ INSTALLER_TIMEOUT = 300
 
 
 def local_info(root):
-    return {"version": update_pack.read_version(root) or "de developpement", "id": update_pack.content_id(root)}
+    sig = signature_maj.read(root)[0]
+    return {"version": update_pack.read_version(root) or "de developpement", "id": update_pack.content_id(root),
+            "signature": sig if isinstance(sig, dict) else None}
 
 
 def mark_started(root, config_dir):
@@ -101,6 +112,8 @@ class Updater:
         self.timeout = 20.0
         self.relaunch_cmd = None         # tests : commande de relance imposee (sinon le .bat du lanceur)
         self.start_timeout = None
+        self._warning = None             # signature fausse ou version plus ancienne : {"id", "etat", "raison", ...}
+        self._note = None                # version de test de l'hote : message discret
 
     def local(self):
         with self._lock:
@@ -113,25 +126,37 @@ class Updater:
         available = bool(host_info and host_info.get("id") and host_info["id"] != local["id"])
         mandatory = bool(available and (refused_mandatory or update_pack.PROTOCOL < int(host_info.get("min_protocol") or 1)))
         with self._lock:
-            busy, status = self._busy, self._status
-        return {"local": local, "host": host_info, "available": available, "mandatory": mandatory,
-                "busy": busy, "status": status, "last": last_result(self.config_dir),
-                "log": log_tail(self.config_dir)}
+            busy, status, warning, note = self._busy, self._status, self._warning, self._note
+        hid = (host_info or {}).get("id")
+        if warning and warning.get("id") != hid:          # l'hote a change de version : l'avertissement ne vaut plus
+            warning = None
+        if available and not note and host_info.get("signee") is False:
+            note = "version de test de l'hote (non signee)"
+        return {"local": dict(local, signature=bool(local.get("signature"))), "host": host_info, "available": available,
+                "mandatory": mandatory, "busy": busy, "status": status, "warning": warning,
+                "note": note if available else None, "last": last_result(self.config_dir), "log": log_tail(self.config_dir)}
 
     def _set(self, level, text):
         with self._lock:
             self._status = {"level": level, "text": text}
 
-    def start(self, host, code, host_info, stop_fn, exit_fn):
-        """Lance la mise a jour (fil a part). stop_fn() : Quitter propre et attente ; exit_fn() : ferme le lanceur."""
+    def start(self, host, code, host_info, stop_fn, exit_fn, force=False):
+        """Lance la mise a jour (fil a part). stop_fn() : Quitter propre et attente ; exit_fn() : ferme le lanceur.
+        force=True (« Mettre a jour quand meme ») : accepte l'avertissement de signature de CETTE version seulement."""
         with self._lock:
             if self._busy:
                 return {"ok": True, "message": "mise a jour deja en cours"}
             if not host_info or not host_info.get("id"):
                 return {"ok": False, "message": "version de l'hote inconnue : rejoins d'abord l'hote"}
+            accepted = None
+            if force:
+                if not self._warning or self._warning.get("id") != host_info["id"]:
+                    return {"ok": False, "message": "rien a accepter : clique sur « Mettre a jour »"}
+                accepted = host_info["id"]
+            self._warning = None
             self._busy = True
             self._status = {"level": "wait", "text": "telechargement de la version %s..." % host_info.get("version")}
-        threading.Thread(target=self._run, args=(host, code, host_info, stop_fn, exit_fn), daemon=True).start()
+        threading.Thread(target=self._run, args=(host, code, host_info, stop_fn, exit_fn, accepted), daemon=True).start()
         return {"ok": True, "message": "mise a jour en cours..."}
 
     def _fail(self, text):
@@ -141,6 +166,34 @@ class Updater:
         try:
             with open(os.path.join(self.config_dir, "mise_a_jour.txt"), "a", encoding="utf-8") as f:
                 f.write("%s  ECHEC avant remplacement : %s\n" % (time.strftime("%Y-%m-%d %H:%M:%S"), text))
+        except OSError:
+            pass
+
+    def _signature_warning(self, sig, host_info, accepted):
+        """None : on continue. Sinon l'avertissement a afficher (signature fausse ou version plus ancienne, pas encore
+        acceptee par « Mettre a jour quand meme ») : rien ne doit etre remplace."""
+        self._log("signature de la version %s : %s (%s)%s" % (host_info.get("version"), sig["etat"], sig["raison"],
+                                                              " - acceptee quand meme" if accepted else ""))
+        with self._lock:
+            self._note = "version de test de l'hote (non signee)" if sig["etat"] == "test" else None
+        if sig["etat"] == "fausse" or sig["plus_ancienne"]:
+            if accepted == host_info.get("id"):
+                return None
+            if sig["plus_ancienne"]:
+                text = ("La version de l'hote (%s) est plus ANCIENNE que la tienne (%s). Mettre a jour la remplacerait "
+                        "par une version plus vieille." % (sig["version"], (self.local().get("signature") or {}).get("version")))
+            else:
+                text = ("Attention : cette version n'est pas une version officielle de NetWiimote (%s). Elle a peut-etre "
+                        "ete modifiee. Ne mets a jour que si tu as confiance en l'hote." % sig["raison"])
+            return {"id": host_info.get("id"), "etat": sig["etat"], "raison": sig["raison"],
+                    "plus_ancienne": sig["plus_ancienne"], "text": text}
+        return None
+
+    def _log(self, line):
+        try:
+            os.makedirs(self.config_dir, exist_ok=True)
+            with open(os.path.join(self.config_dir, "mise_a_jour.txt"), "a", encoding="utf-8") as f:
+                f.write("%s  %s\n" % (time.strftime("%Y-%m-%d %H:%M:%S"), line))
         except OSError:
             pass
 
@@ -154,7 +207,7 @@ class Updater:
             raise ValueError("fichier abime (SHA-256 different de celui annonce par l'hote)")
         return data
 
-    def _run(self, host, code, host_info, stop_fn, exit_fn):
+    def _run(self, host, code, host_info, stop_fn, exit_fn, accepted=None):
         try:
             data = self.download(host, code, host_info)
         except urllib.error.HTTPError as e:
@@ -172,9 +225,18 @@ class Updater:
             got = update_pack.content_id(new_root)
             if got != host_info["id"]:
                 raise ValueError("contenu inattendu (empreinte %s au lieu de %s)" % (got, host_info["id"]))
+            sig = signature_maj.check(new_root, update_pack.files, installed=self.local().get("signature"))
         except (OSError, ValueError, zipfile.BadZipFile) as e:
             shutil.rmtree(os.path.join(self.root, TMP), ignore_errors=True)
             return self._fail(str(e))
+        warning = self._signature_warning(sig, host_info, accepted)
+        if warning:                                        # rien n'est remplace ; maj_tmp efface AVANT l'affichage
+            shutil.rmtree(os.path.join(self.root, TMP), ignore_errors=True)
+            with self._lock:
+                self._warning = warning
+                self._status = {"level": "error", "text": "mise a jour arretee avant tout changement : voir l'avertissement"}
+                self._busy = False
+            return
         # dependances : si requirements.txt change, la relance passe par l'installateur (qui installe ce qui manque)
         def read(p):
             try:

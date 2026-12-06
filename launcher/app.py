@@ -6,6 +6,7 @@ dans config/launcher.json : au lancement suivant, on arrive directement sur la b
 Premier lancement guide : engine/firstrun.py (ui/bienvenue.html, seulement sur une installation neuve du setup unique)."""
 import base64
 import os
+import sys
 import threading
 
 import webview
@@ -23,6 +24,9 @@ from engine import updater
 from engine import profile
 from engine import profiles
 from engine import profile_net
+from engine import demarrage
+from engine import journaux
+from engine.emulators.cemu import profiles as cemu_profiles
 from engine import places as places_mod
 from engine import pad_states as pad_states_mod
 
@@ -50,7 +54,7 @@ class Api:
     def _host(self):
         with self._lock:
             if self._host_engine is None:
-                self._host_engine = Engine()
+                self._host_engine = Engine(restore=not getattr(self, "windows_start", False))   # etape 11
                 # beta : profils des amis recus et relayes par le canal des roles (rien si la case beta est decochee)
                 self._hub = profile_net.ProfileHub(self._registry, self._host_profile,
                                                    beta_fn=lambda: profile.get_beta(settings.CONFIG_DIR),
@@ -353,7 +357,7 @@ class Api:
                 owner["pkey"] = self._hub.public_key(owner["ip"])
             except Exception:
                 pass
-        return st
+        return nettest.mask_user_deep(st)          # etape 15 : nom du compte Windows masque partout a l'affichage
 
     def set_name(self, key, name):
         return self._host().set_name(key, name)
@@ -400,14 +404,69 @@ class Api:
     def host_check(self):                                # premier lancement guide (etape B) : test du PC hote
         """Ne lance PAS le moteur hote (ni Cemu, ni serveur) : lecture seule. {"lines", "counts", "report"}."""
         try:
-            return hostcheck.run(settings.CONFIG_DIR, HERE)
+            self._host_check_last = hostcheck.run(settings.CONFIG_DIR, HERE)
+            return nettest.report_view(self._host_check_last, config_dir=settings.CONFIG_DIR)
         except Exception as e:
             return {"lines": [{"level": "warn", "title": "Test du PC", "text": "test impossible (%s)" % type(e).__name__,
                                "action": "refais le test plus tard"}], "counts": {"ok": 0, "warn": 1, "error": 0},
                     "report": ""}
 
+    def host_install_cemu_profiles(self):                # beta (etape 9A) : bouton « Installer les profils manette NetWiimote »
+        """Ajoute seulement les profils « NetWiimote pont 0..3 » absents de controllerProfiles, apres sauvegarde datee."""
+        if not profile.get_beta(settings.CONFIG_DIR):
+            return {"ok": False, "message": "Profils manette NetWiimote : mode bêta seulement"}
+        try:
+            # etape 15 bis : chemin de sauvegarde (AppData) affiche avec C:/Users/xxx
+            return nettest.mask_user_deep(cemu_profiles.install_net_wiimote_profiles())
+        except Exception as e:
+            return {"ok": False, "message": "Profils manette NetWiimote : impossible (%s), rien n'a été ajouté" % type(e).__name__}
+
+    def host_check_last(self):                           # etape 10 : dernier test hote, revu avec la case actuelle
+        res = getattr(self, "_host_check_last", None)
+        return nettest.report_view(res, config_dir=settings.CONFIG_DIR) if res else None
+
+    def report_mask_get(self):                           # etape 10 : case « Masquer les adresses » (config local seulement)
+        return {"on": nettest.hide_addresses_get(settings.CONFIG_DIR), "beta": profile.get_beta(settings.CONFIG_DIR)}
+
+    def report_mask_set(self, on):
+        ok = nettest.hide_addresses_set(bool(on), settings.CONFIG_DIR)
+        return {"ok": ok, "on": nettest.hide_addresses_get(settings.CONFIG_DIR)}
+
+    def logs_previous_get(self):                         # beta (etape 15 bis) : volet « Journal precedent »
+        """Journaux du lancement precedent (lanceur, ponts, agent), nom du compte masque, adresses selon la case."""
+        if not profile.get_beta(settings.CONFIG_DIR):
+            return {"beta": False, "text": ""}
+        text = nettest.mask_user(journaux.texte_precedents(settings.CONFIG_DIR))
+        if nettest.hide_addresses_get(settings.CONFIG_DIR):
+            text = nettest.mask_addresses(text)
+        return {"beta": True, "text": text or "(aucun journal précédent pour l'instant)"}
+
+    def logs_previous_copy(self):                        # bouton « Copier » du volet : MEME texte que celui affiche
+        r = self.logs_previous_get()
+        if not r["beta"]:
+            return {"ok": False, "message": "mode bêta seulement"}
+        ok = nettest.copy_to_clipboard(r["text"])
+        return {"ok": ok, "message": "journal précédent copié" if ok else
+                "copie impossible : sélectionne le texte et fais Ctrl+C"}
+
+    def startup_get(self):                               # beta (etape 11) : relu dans le registre a chaque fois
+        try:
+            st = demarrage.state()
+        except Exception as e:
+            st = {"on": False, "stale": False, "command": None, "ok": False,
+                  "message": "Démarrage avec Windows : état illisible (%s)" % type(e).__name__}
+        return dict(st, beta=profile.get_beta(settings.CONFIG_DIR))
+
+    def startup_set(self, on):                           # beta (etape 11) : seulement au clic sur la case
+        if not profile.get_beta(settings.CONFIG_DIR):
+            return dict(demarrage.state(), ok=False, beta=False, message="Démarrage avec Windows : mode bêta seulement")
+        return dict(demarrage.set_on(bool(on)), beta=True)
+
     def host_copy_report(self, text):                    # premier lancement guide (etape C) : rapport du test hote
-        ok = bool(text) and nettest.copy_to_clipboard(str(text))
+        text = nettest.mask_user(str(text)) if text else text         # masque aussi ici (2e securite)
+        if text and nettest.hide_addresses_get(settings.CONFIG_DIR):  # etape 10 : idem pour les adresses
+            text = nettest.mask_addresses(text)
+        ok = bool(text) and nettest.copy_to_clipboard(text)
         return {"ok": ok, "message": "rapport copie : colle-le (Ctrl+V) ou tu veux" if ok else
                 "copie impossible : ouvre « Texte du rapport », selectionne-le et fais Ctrl+C"}
 
@@ -434,7 +493,7 @@ class Api:
 
     # ---- ami ----
     def friend_get_state(self):
-        return self._friend().get_state()
+        return nettest.mask_user_deep(self._friend().get_state())    # etape 15 : journal, mise a jour...
 
     def friend_test(self, host, code, decode=None):
         return self._friend().test_connection(host, code, decode if isinstance(decode, dict) else None)
@@ -447,6 +506,9 @@ class Api:
 
     def friend_update(self):
         return self._friend().update_now()
+
+    def friend_update_anyway(self):
+        return self._friend().update_anyway()
 
     def friend_set_code(self, code):
         return self._friend().set_code(code)
@@ -490,7 +552,13 @@ class Api:
 
 def main():
     updater.mark_started(HERE, settings.CONFIG_DIR)     # « cette version demarre » (verifie apres une mise a jour)
+    try:          # etape 15 bis (beta) : config\\journaux\\lanceur.txt (plantage Python avec la trace complete)
+        if profile.get_beta(settings.CONFIG_DIR):
+            journaux.installer_lanceur(settings.CONFIG_DIR)
+    except Exception:
+        pass
     api = Api()
+    api.windows_start = demarrage.FLAG in sys.argv[1:]   # etape 11 : ouvert par Windows au demarrage
     try:          # premier lancement guide (setup unique) ; a la moindre erreur : l'ancienne page
         page = firstrun.start_page(settings.CONFIG_DIR, os.path.join(HERE, "ui"))
     except Exception:

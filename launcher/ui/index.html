@@ -14,6 +14,7 @@
   <a href="start.html" class="role-link">Changer de rôle</a></span>
 </div>
 <p id="other-host" class="error hidden"></p>
+<p id="signature-line" class="small muted hidden"></p>
 
 <section data-tab="adv">
   <h2>Code de session</h2>
@@ -114,9 +115,29 @@
   <p><button id="guide-materiel-btn" onclick="location.href='materiel.html'">Ouvrir le guide du matériel</button></p>
 </section>
 
+<section data-tab="adv" class="beta-only">
+  <h2>Profils manette Cemu (bêta)</h2>
+  <p class="small muted">Ajoute à Cemu 4 profils prêts à charger, « NetWiimote pont 0 » à « NetWiimote pont 3 » (Wiimote de l'ami, MotionPlus, extension Auto). Ne remplace jamais un profil déjà là ; tes profils sont sauvegardés avant.</p>
+  <p><button id="cemu-profiles-btn">Installer les profils manette NetWiimote</button></p>
+  <p id="cemu-profiles-msg" class="small hidden" style="white-space:pre-line"></p>
+</section>
+
+<section data-tab="adv" class="beta-only">
+  <h2>Démarrage avec Windows (bêta)</h2>
+  <p><label><input type="checkbox" id="startup-box"> Lancer NetWiimote au démarrage de Windows</label></p>
+  <p class="small muted">Pour ton compte Windows seulement. Le lanceur s'ouvre seulement : il ne lance ni Cemu, ni une partie, ni tes Wiimotes.</p>
+  <p id="startup-msg" class="small hidden"></p>
+  <p><button id="startup-rewrite" class="hidden">Réécrire pour ce lanceur</button></p>
+</section>
+
 <details data-tab="adv">
   <summary class="small">Détails techniques (emplacements de Cemu)</summary>
   <pre id="raw" class="small"></pre>
+  <details id="prev-logs-box" class="beta-only">
+    <summary class="small">Journal précédent (lancement d'avant : lanceur, ponts)</summary>
+    <p><button id="prev-logs-copy">Copier</button> <span id="prev-logs-msg" class="small"></span></p>
+    <pre id="prev-logs" class="small"></pre>
+  </details>
 </details>
 </main>
 
@@ -131,5 +152,7 @@
 <script src="players_view.js"></script>
 <script src="tabs.js"></script>
 <script src="beta.js"></script>
+<script src="demarrage.js"></script>
+<script src="journaux.js"></script>
 </body>
 </html>

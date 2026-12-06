@@ -24,6 +24,8 @@ mais pour la Wii U.
 - **GamePad Wii U** : un joueur peut le remplacer par une manette avec gyroscope (Switch Pro, DualShock 4,
   DualSense, Steam Controller…). Pour la recentrer, tiens le bouton Moins une seconde.
 - Un **lanceur** simple, pour l'hôte et pour les amis, avec un test qui dit ce qui manque.
+- **Démarrage avec Windows** (bêta) : case **« Lancer NetWiimote au démarrage de Windows »** (onglet **Avancé**).
+  Le lanceur s'ouvre seulement : il ne lance ni Cemu, ni une partie, ni tes Wiimotes.
 
 ![Page d'un ami connecté à l'hôte (données de démonstration)](docs/captures/page_ami.png)
 
@@ -48,12 +50,12 @@ mais pour la Wii U.
 - Un **réseau privé** entre l'hôte et les amis, par exemple **WireGuard**. NetWiimote ne crée pas ce réseau
   lui-même : il faut le mettre en place avant. Dans la même maison (même box), rien de plus n'est nécessaire.
 
-**Pas sûr de ton matériel ?** En bêta, le lanceur a un **Guide du matériel** (ce qu'il te faut, et pourquoi)
+**Pas sûr de ton matériel ?** Le lanceur a un **Guide du matériel** (ce qu'il te faut, et pourquoi)
 et une page **« Mon matériel »** où tu coches ce que tu as ; le lanceur te dit alors ce qu'il te manque.
 
-![Guide du matériel (bêta)](docs/captures/guide_du_materiel.png)
+![Guide du matériel](docs/captures/guide_du_materiel.png)
 
-![Page « Mon matériel » (bêta)](docs/captures/mon_materiel.png)
+![Page « Mon matériel »](docs/captures/mon_materiel.png)
 
 ---
 
@@ -69,11 +71,13 @@ Tu choisis ton rôle au premier lancement.
 3. Ouvre **NetWiimote** et choisis **« Je suis l'hôte »**. Le guide teste ton PC et te dit ce qui manque.
 4. Windows peut demander d'autoriser NetWiimote dans le **pare-feu** : accepte. Sinon, utilise le bouton
    **« Configurer le pare-feu »** du lanceur (onglet **Avancé**).
-5. **Une seule fois, à la main, dans Cemu** (le lanceur ne le fait pas pour toi) : ouvre **Cemu NetWiimote**
-   sans jeu, puis **Options → Réglages des manettes**. Pour chaque place d'ami (**Controller 2**, **Controller 3**…) :
-   type **« Wiimote »**, API **« Wiimote »**, puis la Wiimote réseau de cette place. Attention : la Wiimote réseau
-   du pont 0 s'appelle « Controller 1 » dans la liste de Cemu, celle du pont 1 « Controller 2 », etc.
-   Coche **MotionPlus** et mets l'extension sur **« Auto »**. Cemu enregistre en fermant la fenêtre.
+5. **Une seule fois, pour les manettes des amis** : dans le lanceur, onglet **Avancé**, clique sur
+   **« Installer les profils manette NetWiimote »**. Puis ouvre **Cemu NetWiimote** sans jeu, et
+   **Options → Réglages des manettes**. Pour chaque place d'ami (**Controller 2**, **Controller 3**…), choisis le
+   profil **« NetWiimote pont N »** (N = numéro de pont de cette place) et clique sur **« Charger »**.
+   Cemu enregistre en fermant la fenêtre.
+   **Ta propre Wiimote** (celle de l'hôte) se règle directement dans Cemu, comme d'habitude : elle ne passe pas
+   par le lanceur.
 6. Donne à tes amis **l'adresse** de ton PC, le **code de session** affiché par le lanceur, et le **numéro de pont**
    de leur place.
 7. Lance ton jeu. Ensuite, le lanceur montre qui est à quelle place. Tu peux échanger deux joueurs
@@ -133,8 +137,7 @@ poser, et le lanceur vérifiera ce cachet avant d'installer.
 - **Bêta** : testé jusqu'à **3 joueurs** ; non testé à 4 joueurs ou plus.
 - **Windows seulement.**
 - **À distance** : il faut un réseau privé (par exemple WireGuard) entre l'hôte et les amis.
-- *À venir :* recentrer une manette avec le bouton **Share**, **lancer NetWiimote au démarrage de Windows**,
-  **vérifier les mises à jour au démarrage**.
+- *À venir :* recentrer une manette avec le bouton **Share**, **vérifier les mises à jour au démarrage**.
 
 ---
 
@@ -158,7 +161,7 @@ Voici les problèmes qu'on a déjà rencontrés et ce qui a marché chez nous. �
   devant la Dolphin Bar. Astuce : maintiens Moins pendant 1 seconde, le curseur revient au centre (ça a marché en test).
 
 Si ça ne marche pas : lance le test, clique sur « Copier le rapport », et envoie-le à l'hôte ou sur le Discord
-(attention, le rapport n'est pas anonyme : voir « Aide » juste en dessous).
+(avant de le poster en public, coche « Masquer les adresses (IP et MAC) » : voir « Aide » juste en dessous).
 
 ---
 
@@ -173,9 +176,10 @@ Quelque chose ne marche pas ?
 2. Clique sur **« Copier le rapport »**.
 3. Colle ce rapport dans un message à l'hôte, ou sur le Discord (lien plus bas).
 
-> **Attention, le rapport n'est pas anonyme.** Il peut contenir **l'adresse de l'hôte et celle de ton PC**, et
-> **ton nom de compte Windows** (dans les chemins de fichiers, par exemple `C:\Users\<ton nom>\...`).
-> Avant de le coller dans un endroit public (Discord, forum), **remplace ces informations** par `xxx`.
+> **Avant de partager le rapport.** Ton **nom de compte Windows** est toujours masqué dans les chemins de fichiers
+> (`C:\Users\xxx\...`). Coche la case **« Masquer les adresses (IP et MAC) »**, à côté de « Copier le rapport »,
+> pour remplacer aussi **l'adresse de l'hôte et celle de ton PC** (et le nom du PC) par des `x`, avant de le
+> coller dans un endroit public (Discord, forum).
 
 ![Le bouton « Copier le rapport », à côté de « Tester ma connexion et mon PC »](docs/captures/copier_le_rapport.png)
 

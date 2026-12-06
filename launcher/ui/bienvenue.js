@@ -15,6 +15,7 @@
 const $ = id => document.getElementById(id);
 const PAGES = { host: "index.html", friend: "friend.html" };
 let api = null, role = null, step = 1, testing = false, hostReport = "";
+let maskAllowed = false;                                 // etape 10 : case « Masquer les adresses » (beta seulement)
 let retest = new URLSearchParams(location.search).has("refaire");
 const GQ = new URLSearchParams(location.search);
 let beta = false, complet = GQ.has("complet"), savedRole = null;
@@ -99,6 +100,7 @@ async function renderLines(all, report) {
   $("raw").textContent = report || "";
   $("raw-box").classList.toggle("hidden", !report);
   $("copy-btn").classList.toggle("hidden", !report);
+  $("mask-label").classList.toggle("hidden", !report || !maskAllowed);
 }
 
 function testing_(on, text) {
@@ -177,6 +179,7 @@ function startTest() {
   $("test-lines").textContent = "";
   $("red-note").classList.add("hidden");
   $("copy-btn").classList.add("hidden");
+  $("mask-label").classList.add("hidden");
   $("raw-box").classList.add("hidden");
   return role === "host" ? runHostTest() : runFriendTest();
 }
@@ -233,6 +236,22 @@ window.addEventListener("pywebviewready", async () => {
     finish();
   });
   $("retest-btn").addEventListener("click", () => { if (!testing) startTest(); });
+  call("report_mask_get").then(r => {                   // etape 10 : config local ; beta seulement
+    $("mask-box").checked = !!(r && r.on); maskAllowed = !!(r && r.beta);
+    $("mask-label").classList.toggle("hidden", !maskAllowed || $("copy-btn").classList.contains("hidden"));
+  });
+  $("mask-box").addEventListener("change", async ev => {
+    await call("report_mask_set", ev.target.checked);
+    if (testing) return;
+    if (role === "host") {
+      const r = await call("host_check_last");
+      if (r) { hostReport = r.report || ""; renderLines(r.lines, r.report); }
+    } else {
+      const st = await call("friend_get_state");
+      const res = st && st.nettest && st.nettest.result;
+      if (res) renderLines(res.lines, res.report);
+    }
+  });
   $("copy-btn").addEventListener("click", async () => {
     const r = role === "host" ? await call("host_copy_report", hostReport) : await call("friend_copy_report");
     msg((r && r.message) || "", r && r.ok ? "warn" : "err");

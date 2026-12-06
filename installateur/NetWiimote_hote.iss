@@ -730,6 +730,23 @@ begin
   end;
 end;
 
+procedure RemoveStartupEntry(App: String);
+var
+  V: String;
+begin
+  // etape 12 : entree "NetWiimote" de la case "Lancer NetWiimote au demarrage de Windows" (HKCU\...\Run, compte
+  // courant). Retiree seulement si elle ouvre CE dossier ("<App>\app.py") : jamais celle d'une autre installation.
+  if RegQueryStringValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'NetWiimote', V) then begin
+    if Pos('"' + Lowercase(AddBackslash(App) + 'app.py') + '"', Lowercase(V)) > 0 then begin
+      if RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'NetWiimote') then
+        Log('entree de demarrage de Windows retiree : ' + V)
+      else
+        Log('entree de demarrage de Windows : suppression impossible : ' + V);
+    end else
+      Log('entree de demarrage de Windows d''une autre installation, gardee : ' + V);
+  end;
+end;
+
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
   App: String;
@@ -746,6 +763,7 @@ begin
     RemoveFirewallRules();
     RemoveFromPath(App + '\sc2dsu');
     RemoveFromPath(App + '\tools\ffmpeg\bin');
+    RemoveStartupEntry(App);
   end;
   if CurUninstallStep = usPostUninstall then begin
     if not SafeApp(App) then

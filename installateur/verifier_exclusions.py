@@ -16,6 +16,7 @@ Interdit (bloque la publication) :
   - (5b) signature des publications : dossier « outils » (installateur\\outils : signature, Inno Setup), signer.py,
     COMMENT_SIGNER.txt, tout fichier « cle_privee* », et tout fichier texte contenant l'entete d'une cle privee
     NetWiimote (meme renomme). SIGNATURE.json (public) reste permis.
+  - (5c) dossier « launcher_travail » (copie de travail du lanceur, a cote de launcher\\).
   - (5d-bis) dans un fichier texte : une adresse IP de ce PC, une adresse ecrite dans launcher\\config (amis, hote),
     ou toute adresse des reseaux « en plus » / WireGuard du pare-feu (config\\pare-feu_reseaux.json). Un exemple
     neutre (ex. 192.168.1.20) reste permis.
@@ -44,7 +45,8 @@ EXT_INTERDITES = {".wud": "image de jeu", ".wux": "image de jeu", ".wua": "archi
                   ".p12": "certificat", ".crt": "certificat (souvent avec sa cle)"}
 DOSSIERS_INTERDITS = {"mlc01": "dossier de console Wii U (jeux, sauvegardes, cles)", "sauvegardes": "sauvegardes",
                       "anciens_cemu_exe": "anciens executables",
-                      "outils": "outils de l'installateur (signature des publications, Inno Setup)"}
+                      "outils": "outils de l'installateur (signature des publications, Inno Setup)",
+                      "launcher_travail": "copie de travail du lanceur (pas encore une version a publier)"}
 # 5b : outil de signature et cle privee des publications (jamais dans un paquet, un setup ou une mise a jour)
 NOMS_SIGNATURE = {"signer.py": "outil de signature des publications", "comment_signer.txt": "notice de signature (privee)"}
 CLE_NW = re.compile(rb"NETWIIMOTE-CLE-" rb"PRIVEE")

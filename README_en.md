@@ -17,18 +17,19 @@ each with their own Wiimote on their own PC: to the game, every Wiimote is in th
 - The host needs **their own Wii U games and keys** in Cemu. **NetWiimote provides no games, no keys and no
   console files.**
 - Not in the same home? A **private network** between host and friends (for example **WireGuard**), set up beforehand.
-- Not sure about your hardware? In beta, the launcher has a **hardware guide** (« Guide du matériel ») and a
+- Not sure about your hardware? The launcher has a **hardware guide** (« Guide du matériel ») and a
   « Mon matériel » page where you tick what you own; it then tells you what is missing.
 
-![Hardware guide (beta, in French)](docs/captures/guide_du_materiel.png)
+![Hardware guide (in French)](docs/captures/guide_du_materiel.png)
 
 ## Install
 One installer for everyone: `NetWiimote_Setup.exe` (from **Releases**). Choose your role on first launch.
 - **Host:** choose « Je suis l'hôte » and follow the guide. If Windows asks to allow NetWiimote through the
   **firewall**, accept (or use « Configurer le pare-feu », tab « Avancé »). **Once, by hand in Cemu** (the launcher
-  does not do it): Options > input settings, for each friend's place (Controller 2, 3…) type « Wiimote », API
-  « Wiimote », and that place's network Wiimote (bridge 0 is listed as « Controller 1 », bridge 1 as « Controller 2 »…),
-  MotionPlus ticked, extension « Auto ». Give friends your address, the session code and their bridge number. The
+  does not do it): click « Installer les profils manette NetWiimote » (tab « Avancé »), then in Cemu, Options >
+  input settings, for each friend's place (Controller 2, 3…) pick the profile « NetWiimote pont N » (N = that
+  place's bridge number) and click « Charger » (load). The host's own Wiimote is set up directly in Cemu, as usual,
+  not through the launcher. Give friends your address, the session code and their bridge number. The
   launcher then shows who is where and can swap players (« Changer de numéro ») or hand over the GamePad (« Donner le
   GamePad »). *(Beta: the host can offer each friend the first free bridge automatically.)*
 - **Friend:** choose « Je rejoins un ami », enter the host address, your nickname and the session code, set
@@ -51,8 +52,11 @@ Friends update in one click when the host has a newer version; settings and the 
 *Coming soon:* **signed updates** (the launcher checks the author's signature before installing).
 
 ## Limits
-Beta, tested up to 3 players; not tested with 4 players or more. Rumble (beta, not yet tested remotely). Windows only, private network needed for remote play.
-*Coming soon:* recenter with the **Share** button, start with Windows, check for updates at startup.
+Beta, tested up to 3 players; not tested with 4 players or more. Rumble is in beta and has not been tested remotely
+yet. Windows only, private network needed for remote play.
+Start with Windows (beta): tick « Lancer NetWiimote au démarrage de Windows » (tab « Avancé »); only the launcher
+opens, not Cemu, a game or your Wiimotes.
+*Coming soon:* recenter with the **Share** button, check for updates at startup.
 
 ## Known issues
 These are problems we have already met and what worked for us. It may not work every time.
@@ -73,12 +77,13 @@ These are problems we have already met and what worked for us. It may not work e
   front of the Dolphin Bar. Tip: hold Minus for 1 second, the cursor comes back to the center (it worked in our tests).
 
 If it does not help: run the test, click « Copier le rapport » (copy report) and send it to the host or on Discord
-(careful, the report is not anonymous: see « Help » just below).
+(before posting it publicly, tick « Masquer les adresses (IP et MAC) »: see « Help » just below).
 
 ## Help
 In the launcher, run the test, click **« Copier le rapport »** (copy report) and send it to the host or on Discord.
-**The report is not anonymous:** it may contain the host's and your PC's addresses and your Windows account name
-(in file paths). Replace them with `xxx` before posting it anywhere public.
+Your **Windows account name** is always hidden in file paths (`C:\Users\xxx\...`). Tick **« Masquer les adresses
+(IP et MAC) »** (hide addresses), next to « Copier le rapport », to also replace the host's and your PC's addresses
+(and the PC name) with `x` before posting it anywhere public.
 
 ## License and credits
 NetWiimote: **Mozilla Public License 2.0** (`LICENSE`). Third-party software and licenses: **`LICENCES_TIERCES.txt`**.

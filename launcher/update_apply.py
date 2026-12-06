@@ -104,10 +104,15 @@ def install_files(pack, src, install):
     """Met la version src dans install : copie, puis retire les fichiers du lanceur qui ne sont plus dans src."""
     before = {rel for _, rel in pack.files(install)}
     after = copy_tree_files(pack, src, install)
-    for name in ("version.txt", "LISEZ_MOI.txt"):
+    for name in ("version.txt", "LISEZ_MOI.txt", "SIGNATURE.json"):
         p = os.path.join(src, name)
         if os.path.isfile(p):
             shutil.copy2(p, os.path.join(install, name))
+        elif name == "SIGNATURE.json":           # 5c : version non signee, l'ancienne signature ne vaut plus pour elle
+            try:
+                os.remove(os.path.join(install, name))
+            except OSError:
+                pass
     # config : seulement les fichiers qui manquent chez l'ami (ses reglages restent)
     cfg_src = os.path.join(src, KEEP_CONFIG)
     if os.path.isdir(cfg_src):
@@ -204,7 +209,7 @@ def main():
     try:
         shutil.rmtree(backup, ignore_errors=True)                 # une seule ancienne version : la derniere
         copy_tree_files(pack, install, backup)
-        for name in ("version.txt", "LISEZ_MOI.txt"):
+        for name in ("version.txt", "LISEZ_MOI.txt", "SIGNATURE.json"):
             if os.path.isfile(os.path.join(install, name)):
                 shutil.copy2(os.path.join(install, name), os.path.join(backup, name))
         log("ancienne version copiee dans %s" % BACKUP)

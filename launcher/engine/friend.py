@@ -40,6 +40,7 @@ from . import dolphinbar
 from . import procs
 from . import updater as upd
 from . import nettest
+from . import journaux
 from . import pyenv
 from . import settings
 from .roles import RolesClient, PORT as ROLES_PORT
@@ -104,12 +105,17 @@ def clean_host(text):
 class Proc:
     """Processus enfant ; sa sortie est lue ligne par ligne et passee a on_line."""
 
-    def __init__(self, cmd, cwd, on_line=None, new_console=False):
+    def __init__(self, cmd, cwd, on_line=None, new_console=False, journal=None):
         env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUNBUFFERED="1")
         capture = not new_console
         self.lines = collections.deque(maxlen=200)
         self._lock = threading.Lock()
         self._on_line = on_line
+        # etape 15 bis : la sortie (deja lue ici) est AUSSI ecrite dans config\journaux\ ; une erreur d'ecriture est
+        # ignoree (journaux.Journal ne leve jamais) : le programme lance ne voit aucune difference
+        self._journal = journal if capture else None
+        if self._journal is not None:
+            self._journal.write("=== lancement : %s ===" % " ".join(str(c) for c in cmd))
         self.p = subprocess.Popen(cmd, cwd=cwd, env=env, stdin=subprocess.DEVNULL,
                                   stdout=subprocess.PIPE if capture else subprocess.DEVNULL,
                                   stderr=subprocess.STDOUT if capture else subprocess.DEVNULL,
@@ -124,11 +130,19 @@ class Proc:
                 continue
             with self._lock:
                 self.lines.append(line)
+            if self._journal is not None:
+                self._journal.write(line)
             if self._on_line:
                 try:
                     self._on_line(line)
                 except Exception:
                     pass
+        if self._journal is not None:
+            try:
+                code = self.p.wait(5)
+            except Exception:
+                code = "?"
+            self._journal.write("=== fin du programme (code %s) ===" % code)
 
     def alive(self):
         return self.p.poll() is None
@@ -523,6 +537,8 @@ class Friend:
         with self._lock:
             state["nettest"] = dict(self._nettest)
             removed = dict(self._removed) if self._removed else None
+        if state["nettest"].get("result"):                # etape 10 : case « Masquer les adresses » (config local)
+            state["nettest"]["result"] = nettest.report_view(state["nettest"]["result"], config_dir=self._config_dir)
         if removed is not None:                      # beta seulement (jamais rempli sinon)
             state["removed"] = dict(removed, text=REMOVED_TEXT.get(removed["kind"], REMOVED_TEXT["kicked"]))
         if refused:
@@ -641,6 +657,21 @@ class Friend:
 
     def _beta_on(self):
         return beta_profile.get_beta(self._config_dir)
+
+    def _journal(self, nom):
+        """Etape 15 bis (beta) : journal sur disque config\\journaux\\<nom>.txt (l'ancien -> <nom>_precedent.txt) ;
+        None si la beta est decochee ou en cas de souci (le programme est lance pareil)."""
+        try:
+            return journaux.Journal(self._config_dir, nom) if self._beta_on() else None
+        except Exception:
+            return None
+
+    def previous_crashes(self):
+        """Lignes ajoutees au rapport : fin du journal precedent d'un pont qui a plante (beta seulement)."""
+        try:
+            return journaux.plantages_ponts(self._config_dir) if self._beta_on() else ""
+        except Exception:
+            return ""
 
     def _on_roles_answer(self, answer):
         """Reponse de chaque seconde : profils (beta, rien a envoyer si rien n'a change), puis fenetres."""
@@ -821,7 +852,8 @@ class Friend:
                 res = {"lines": [nettest.line("error", "Test", "erreur inattendue : %s" % e)], "report": "erreur : %s\n" % e,
                        "time": time.strftime("%H:%M:%S")}
             res["base_report"] = res["report"]
-            res["report"] = res["report"] + self._bridge_journals()
+            res["report"] = res["report"] + self._bridge_journals() + self.previous_crashes()
+            nettest.mask_result(res)                     # nom du compte Windows masque (affichage et copie)
             with self._lock:
                 self._nettest = {"busy": False, "progress": None, "result": res}
         threading.Thread(target=work, name="nettest", daemon=True).start()
@@ -893,7 +925,8 @@ class Friend:
                 if launch is None:
                     break
                 try:
-                    proc = Proc(self._bridge_args(launch[0], launch[1], w.slot, w.interface), self._dir, w.on_line)
+                    proc = Proc(self._bridge_args(launch[0], launch[1], w.slot, w.interface), self._dir, w.on_line,
+                                journal=self._journal("pont_%d" % w.slot))
                 except OSError:
                     continue
                 with self._lock:
@@ -928,11 +961,19 @@ class Friend:
             res = self._nettest.get("result")
         if not res:
             return self._reply({"ok": False, "message": "lance d'abord le test"})
-        ok = nettest.copy_to_clipboard(res.get("base_report", res["report"]) + self._bridge_journals())
+        text = nettest.mask_user(res.get("base_report", res["report"]) + self._bridge_journals()
+                                 + self.previous_crashes())     # etape 15 bis : plantage d'un pont
+        if nettest.hide_addresses_get(self._config_dir):  # etape 10 : meme texte que celui affiche
+            text = nettest.mask_addresses(text)
+        ok = nettest.copy_to_clipboard(text)
         return self._reply({"ok": ok, "message": "rapport copie : colle-le (Ctrl+V) dans Discord pour l'hote" if ok else
                             "copie impossible : selectionne le texte du rapport et fais Ctrl+C"})
 
-    def update_now(self):
+    def update_anyway(self):
+        """« Mettre a jour quand meme » : apres l'avertissement de signature (fausse ou plus ancienne)."""
+        return self.update_now(force=True)
+
+    def update_now(self, force=False):
         """Bouton « Mettre a jour » : toujours utilisable (meme si l'hote refuse ce lanceur). Pendant une session, le
         Quitter propre (ponts, recherche, agent DSU, fenetres) est fait juste avant le remplacement des fichiers."""
         with self._lock:
@@ -953,7 +994,7 @@ class Friend:
                 self.exit_app()
             else:
                 os._exit(0)
-        return self._reply(self._updater.start(host, code, info, stop, exit_app))
+        return self._reply(self._updater.start(host, code, info, stop, exit_app, force=force))
 
     def set_code(self, code):
         """Nouveau code tape pendant la session (l'hote a fait "Nouveau code") : envoye a l'hote a la seconde
@@ -1311,7 +1352,8 @@ class Friend:
     def _start_bridge(self, cmd, host, slot, iface):
         watch = BridgeWatch(slot, iface)
         try:
-            proc = Proc(self._bridge_args(cmd, host, slot, iface), self._dir, watch.on_line)
+            proc = Proc(self._bridge_args(cmd, host, slot, iface), self._dir, watch.on_line,
+                        journal=self._journal("pont_%d" % slot))     # etape 15 bis
         except OSError as e:
             with self._lock:
                 self._bridge_errors.append({"slot": slot, "interface": iface, "level": "error", "kind": "dead",
@@ -1350,7 +1392,8 @@ class Friend:
             nw.events.extend(w.events)
             nw._event("Wiimote retrouvee sur l'interface HID %s (avant : %s) : pont %d deplace" % (iface, w.interface, w.slot))
             try:
-                proc = Proc(self._bridge_args(cmd, host, w.slot, iface), self._dir, nw.on_line)
+                proc = Proc(self._bridge_args(cmd, host, w.slot, iface), self._dir, nw.on_line,
+                            journal=self._journal("pont_%d" % w.slot))
             except OSError:
                 continue
             with self._lock:
@@ -1406,7 +1449,8 @@ class Friend:
         for i, w in todo:
             procs.cleanup(self._dir, keep=live + list(procs._running), slot=w.slot)   # orphelin de ce pont
             try:
-                proc = Proc(self._bridge_args(cmd, host, w.slot, w.interface), self._dir, w.on_line)
+                proc = Proc(self._bridge_args(cmd, host, w.slot, w.interface), self._dir, w.on_line,
+                                journal=self._journal("pont_%d" % w.slot))
             except OSError:
                 with self._lock:
                     w.dead_since = now           # nouvel essai plus tard
@@ -1523,7 +1567,7 @@ class Friend:
         watch = AgentWatch()
         try:
             proc = Proc(cmd + ["-u", os.path.join(self._dir, "dsu_agent.py"), "--host", "%s:%d" % (host, AGENT_PORT)],
-                        self._dir, watch.on_line)
+                        self._dir, watch.on_line, journal=self._journal("agent_dsu"))
         except OSError as e:
             steam["agent_error"] = "agent DSU impossible a lancer : %s" % e
             return

@@ -13,6 +13,7 @@ Le rapport ne contient ni le code de session ni aucune cle."""
 import ipaddress
 import json
 import os
+import re
 import socket
 import statistics
 import struct
@@ -311,6 +312,48 @@ def run(host, code, version_local, bridges=(), progress=lambda t: None, roles_po
     return {"lines": out, "report": report, "time": time.strftime("%H:%M:%S")}
 
 
+# Nom du compte Windows dans les chemins (C:/Users/<nom>/... -> C:/Users/xxx/..., \ ou /) : rapports ami et hote, texte
+# affiche ET texte copie. Le nom va jusqu'au separateur suivant (il peut contenir des espaces) ; en fin de chemin,
+# jusqu'au premier blanc ou signe de ponctuation. Les adresses IP ne sont PAS masquees.
+_USER_PATH = re.compile(r"""(?i)\b([a-z]:(?:\\|/)+(?:users|utilisateurs|documents and settings)(?:\\|/)+)"""
+                        r"""((?:[^\\/\r\n"'<>|:*?]+(?=[\\/]))|[^\\/\s"'<>|:*?(),;\]]+)""")
+MASK = "xxx"
+
+
+def mask_user(text):
+    """Texte avec le nom du compte Windows remplace par xxx dans tous les chemins C:/Users/<nom> (ou \\)."""
+    if not isinstance(text, str) or not text:
+        return text
+    return _USER_PATH.sub(lambda m: m.group(1) + MASK, text)
+
+
+def mask_user_deep(obj, skip=("id",)):
+    """Etape 15 : copie de l'etat envoye aux pages (journal des programmes, mise a jour, messages...) avec le nom du
+    compte Windows masque dans TOUTES les chaines (C:/Users/xxx/...). Les cles de `skip` (identifiants renvoyes
+    au lanceur, ex. regles du pare-feu) restent telles quelles. Les adresses IP ne sont pas touchees (case a part)."""
+    if isinstance(obj, str):
+        return mask_user(obj)
+    if isinstance(obj, dict):
+        return {k: (v if k in skip else mask_user_deep(v, skip)) for k, v in obj.items()}
+    if isinstance(obj, (list, tuple)):
+        return [mask_user_deep(v, skip) for v in obj]
+    return obj
+
+
+def mask_result(res):
+    """Meme chose pour un resultat de test complet (lignes affichees + rapports) ; renvoie res (modifie)."""
+    if not isinstance(res, dict):
+        return res
+    for k in ("report", "base_report"):
+        if k in res:
+            res[k] = mask_user(res[k])
+    for l in res.get("lines") or []:
+        for k in ("title", "text", "action"):
+            if isinstance(l, dict) and k in l:
+                l[k] = mask_user(l[k])
+    return res
+
+
 def make_report(host, version_local, local, lines):
     mark = {"ok": "OK  ", "warn": "ATTENTION", "error": "PROBLEME", "info": "info"}
     rows = ["Rapport NetWiimote - %s" % time.strftime("%Y-%m-%d %H:%M"),
@@ -566,3 +609,94 @@ def throughput_lines(host, code, decode=None, roles_port=ROLES_PORT):
             line("ok" if lvl == "ok" else lvl, "Qualite TV conseillee", "%s (%s)" % (label, why),
                  "choisis « %s » dans « Ma qualite TV »" % label if lvl == "ok" else
                  "choisis 720p dans « Ma qualite TV » ; cable Ethernet et pas de telechargement pendant la partie")]
+
+
+# ---- etape 10 : case « Masquer les adresses » (rapport affiche ET copie ; choix garde dans config\rapport.json) ----
+# Jamais envoye a l'hote ni aux amis (fichier local, lu seulement pour l'affichage et la copie du rapport).
+REPORT_FILE = "rapport.json"
+HIDE_KEY = "masquer_adresses"
+IPV4_MASK = "xxx.xxx.xxx.xxx"
+IPV6_MASK = "xxxx:xxxx::xxxx"
+MAC_MASK = "xx:xx:xx:xx:xx:xx"
+# etape 10 bis : adresse MAC = 6 paires hexadecimales, le MEME separateur (« : » ou « - ») partout, rien de colle
+# avant ni apres (ni lettre, ni chiffre, ni separateur) : une heure (3 groupes), une date (2026-12-02), un GUID ou
+# une adresse a 5 ou 7 groupes ne sont pas pris.
+_MAC = re.compile(r"(?<![\w:-])([0-9A-Fa-f]{2}([:-])[0-9A-Fa-f]{2}(?:\2[0-9A-Fa-f]{2}){4})(?![\w:-])")
+PC_MASK = "PC-xxx"
+_IPV4 = re.compile(r"(?<![\w.])((?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(?:\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3})(?![\w.])")
+# IPv6 : forme complete (8 groupes) ou abregee avec « :: » ; jamais une heure (12:34:56) ni une adresse MAC (6 groupes)
+_H = r"[0-9A-Fa-f]{1,4}"
+_IPV6 = re.compile(r"(?<![\w:.])((?:%s:){7}%s|(?:%s(?::%s)*)?::(?:%s(?::%s)*)?)(%%\w+)?(?![\w:])" % (_H, _H, _H, _H, _H, _H))
+KEEP = {"127.0.0.1", "::1"}                     # ce PC lui-meme : rien de personnel
+# etape 15 (rapport de Luigi) : « pilote 0.45.0.0 » etait masque. Pas masques : un nombre dont le 1er groupe est 0
+# (0.x.x.x n'est jamais l'adresse d'un PC ; 0.0.0.0 = « toutes les cartes », rien de personnel) et un nombre juste
+# apres « pilote », « driver », « version », « ver. », « v » (eventuellement « : », « = » ou « ( »).
+_VERSION_BEFORE = re.compile(r"(?i)(?:\bpilotes?|\bdrivers?|\bversions?|\bver\.?|\bv)\s*[:=]?\s*\(?\s*$")
+
+
+def hide_addresses_get(config_dir=None):
+    """Case cochee ET mode beta (beta decochee : jamais de masquage des adresses, comme avant l'etape 10)."""
+    from . import settings, profile
+    cfg = config_dir or settings.CONFIG_DIR
+    data = settings.load(REPORT_FILE, {HIDE_KEY: False}, cfg)
+    return data.get(HIDE_KEY) is True and profile.get_beta(cfg)
+
+
+def hide_addresses_set(on, config_dir=None):
+    from . import settings
+    return bool(settings.save(REPORT_FILE, {HIDE_KEY: bool(on)}, config_dir or settings.CONFIG_DIR))
+
+
+def _computer_names():
+    names = {os.environ.get("COMPUTERNAME", "")}
+    try:
+        names.add(socket.gethostname())
+    except OSError:
+        pass
+    return sorted((n for n in names if len(n) >= 2), key=len, reverse=True)
+
+
+def mask_addresses(text, computer_names=None):
+    """Adresses IP (IPv4, IPv6) et MAC -> forme masquee, sauf 127.0.0.1 et ::1 ; nom du PC -> PC-xxx. Le reste ne
+    change pas."""
+    if not isinstance(text, str) or not text:
+        return text
+    def v4(m):
+        a = m.group(1)
+        if a in KEEP or a.startswith("0.") or _VERSION_BEFORE.search(m.string, max(0, m.start() - 20), m.start()):
+            return a
+        return IPV4_MASK
+    text = _IPV4.sub(v4, text)
+
+    def v6(m):
+        a = m.group(1)
+        if a in KEEP or a == "::" or a.count(":") < 2:
+            return m.group(0)
+        return IPV6_MASK
+    text = _IPV6.sub(v6, text)
+    text = _MAC.sub(MAC_MASK, text)                   # etape 10 bis
+    for n in (_computer_names() if computer_names is None else computer_names):
+        text = re.sub(r"(?i)(?<![\w-])%s(?![\w-])" % re.escape(n), PC_MASK, text)
+    return text
+
+
+def report_view(res, hide=None, config_dir=None, computer_names=None):
+    """Copie du resultat d'un test telle qu'elle doit etre affichee / copiee : adresses masquees si la case est cochee
+    (hide None = lire config\\rapport.json). Le resultat d'origine n'est jamais modifie."""
+    if not isinstance(res, dict):
+        return res
+    if hide is None:
+        hide = hide_addresses_get(config_dir)
+    out = dict(res)
+    out["lines"] = [dict(l) if isinstance(l, dict) else l for l in res.get("lines") or []]
+    if not hide:
+        return out
+    for k in ("report", "base_report"):
+        if k in out:
+            out[k] = mask_addresses(out[k], computer_names)
+    for l in out["lines"]:
+        if isinstance(l, dict):
+            for k in ("title", "text", "action"):
+                if k in l:
+                    l[k] = mask_addresses(l[k], computer_names)
+    return out
