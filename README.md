@@ -139,6 +139,9 @@ poser, et le lanceur vérifiera ce cachet avant d'installer.
 - **Bêta** : testé jusqu'à **3 joueurs** ; non testé à 4 joueurs ou plus.
 - **Windows seulement.**
 - **À distance** : il faut un réseau privé (par exemple WireGuard) entre l'hôte et les amis.
+- **Vibrations du Steam Controller 2** : pour l'hôte, une Steam Controller 2 branchée directement sur le PC de Cemu
+  vibre si tu la choisis en « SDLController » (coche « Use Motion » et « Rumble ») ; celles des amis (via sc2dsu)
+  n'ont pas encore la vibration.
 - *À venir :* recentrer une manette avec le bouton **Share**, **vérifier les mises à jour au démarrage**.
 
 ---
