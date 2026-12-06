@@ -384,6 +384,8 @@ svg.mq-mini.lost { opacity: .6; }
 .wcol svg.w-big { width: 44px; height: 110px; }
 .wstate { display: flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 700; }
 .wstate-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+/* colonnes Wiimote : jamais de coupure au milieu d'un mot (« Connecté / e ») ; « Pas de manette » passe a la ligne entre les mots */
+.wcol .wstate { overflow-wrap: normal; word-break: normal; font-size: 13px; gap: 5px; }
 .whint { font-size: 12px; color: #9aa7b8; min-height: 16px; }
 .wcol .mq-who { gap: 8px; justify-content: center; }
 .wname { font-size: 15px; font-weight: 600; overflow-wrap: anywhere; min-width: 0; }

@@ -75,6 +75,14 @@ const NWTabs = (() => {
     adv.dataset.tab = "adv";
     title.after(bar, game, adv);
     built.push(bar, game, adv);
+    // signature (5c) : juste sous le titre, avant les onglets (sinon elle tombait tout en bas de la page)
+    const sig = document.getElementById("signature-line");
+    if (sig) {
+      const mark = document.createComment("nw-tab");
+      sig.parentNode.insertBefore(mark, sig);
+      marks.push([mark, sig]);                            // remise à sa place quand la case bêta est décochée
+      bar.before(sig);
+    }
     const profile = el("div", "nw-profile");
     let advFirst = null;
     if (isHost) {
