@@ -56,7 +56,9 @@ Friends update in one click when the host has a newer version; settings and the 
 Beta, tested up to 3 players; not tested with 4 players or more. Rumble is in beta and has not been tested remotely
 yet. Windows only, private network needed for remote play.
 Steam Controller 2 rumble: for the host, a Steam Controller 2 plugged directly into the Cemu PC rumbles if you pick it
-as « SDLController » (tick « Use Motion » and « Rumble »); friends' Steam Controllers (through sc2dsu) have no rumble yet.
+as « SDLController » (tick « Use Motion » and « Rumble »). Steam Controller rumble also works for friends: in Cemu, raise
+the « Rumble » slider of the friend's DSU controller (it is 0 by default). The host launcher's « Vibrations » box does not
+turn this rumble off: it only applies to Wiimotes.
 Start with Windows (beta): tick « Lancer NetWiimote au démarrage de Windows » (tab « Avancé »); only the launcher
 opens, not Cemu, a game or your Wiimotes.
 *Coming soon:* recenter with the **Share** button, check for updates at startup.

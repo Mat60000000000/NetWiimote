@@ -26,6 +26,7 @@ import zlib
 HELLO, DATA, TEST = b"\x00", b"\x01", b"\x02"
 TEST_MAX = 400    # paquets de test comptes au plus par identifiant (au dela : ni renvoyes ni comptes)
 MSG_INFO, MSG_DATA = 0x100001, 0x100002
+MSG_RUMBLE = 0x100003   # Cemu NetWiimote -> agent de l'ami : vibration d'une manette (octet 21 = numero, 29 = force)
 ALIVE = 3.0       # agent vivant : un paquet recu depuis moins de 3 s
 LOST = 10.0       # actif considere parti : un autre ami peut prendre sa place tout seul
 FORGET = 30.0     # agent oublie (plus affiche)
@@ -59,6 +60,11 @@ def from_cemu(data, slot, friend):
         return fix_crc(pkt)
     if kind == MSG_DATA and len(pkt) >= 22 and pkt[20] == 1:   # demande par numero
         if pkt[21] != slot:
+            return None
+        pkt[21] = friend
+        return fix_crc(pkt)
+    if kind == MSG_RUMBLE:                                     # vibration : seulement l'ami de cette place
+        if len(pkt) < 30 or pkt[20] != 1 or pkt[21] != slot:
             return None
         pkt[21] = friend
         return fix_crc(pkt)

@@ -85,12 +85,12 @@ Code source
 -----------
 Depot       : https://github.com/Mat60000000000/Cemu
 Branche     : motionplus-netwiimote
-Tag         : netwiimote-2026.12.02
-Commit      : e85d3d1fa83811d61b5edf7205cda3ccd319999f
+Tag         : netwiimote-2026.12.06
+Commit      : d48ecd63009f21a645709df224df7725ee794fe3
 Base        : ac8379ba66e8d149564f003569d9441464e7b228 (Cemu officiel, branche main, 19/11/2026)
-Comparer    : https://github.com/Mat60000000000/Cemu/compare/ac8379ba66e8...netwiimote-2026.12.02
+Comparer    : https://github.com/Mat60000000000/Cemu/compare/ac8379ba66e8...netwiimote-2026.12.06
 
-Fichiers modifies ou ajoutes par rapport a la base (43) :
+Fichiers modifies ou ajoutes par rapport a la base (49) :
   src/Cafe/CafeSystem.cpp
   src/Cafe/CafeSystem.h
   src/Cafe/HW/Espresso/Interpreter/PPCInterpreterHLE.cpp
@@ -116,6 +116,12 @@ Fichiers modifies ou ajoutes par rapport a la base (43) :
   src/input/NetControl.cpp
   src/input/NetControl.h
   src/input/api/Controller.h
+  src/input/api/DSU/DSUController.cpp
+  src/input/api/DSU/DSUController.h
+  src/input/api/DSU/DSUControllerProvider.cpp
+  src/input/api/DSU/DSUControllerProvider.h
+  src/input/api/DSU/DSUMessages.cpp
+  src/input/api/DSU/DSUMessages.h
   src/input/api/Wiimote/NativeWiimoteController.cpp
   src/input/api/Wiimote/NativeWiimoteController.h
   src/input/api/Wiimote/WiimoteControllerProvider.cpp

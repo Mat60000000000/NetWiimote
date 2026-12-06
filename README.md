@@ -140,8 +140,9 @@ poser, et le lanceur vérifiera ce cachet avant d'installer.
 - **Windows seulement.**
 - **À distance** : il faut un réseau privé (par exemple WireGuard) entre l'hôte et les amis.
 - **Vibrations du Steam Controller 2** : pour l'hôte, une Steam Controller 2 branchée directement sur le PC de Cemu
-  vibre si tu la choisis en « SDLController » (coche « Use Motion » et « Rumble ») ; celles des amis (via sc2dsu)
-  n'ont pas encore la vibration.
+  vibre si tu la choisis en « SDLController » (coche « Use Motion » et « Rumble »). La vibration du Steam Controller
+  fonctionne aussi pour les amis : dans Cemu, monte le curseur « Rumble » de la manette DSU de l'ami (il vaut 0 par
+  défaut). La case « Vibrations » du lanceur hôte ne coupe pas cette vibration : elle ne concerne que les Wiimotes.
 - *À venir :* recentrer une manette avec le bouton **Share**, **vérifier les mises à jour au démarrage**.
 
 ---
