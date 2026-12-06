@@ -196,7 +196,7 @@ const NWProfile = {
       b.title = takenBy ? col.name + " : déjà prise par " + takenBy : col.name;
       const chip = document.createElement("span");
       chip.className = "chip";
-      chip.style.background = "linear-gradient(135deg, " + col.sw[0] + " 55%, " + col.sw[1] + " 55%)";
+      chip.style.background = "linear-gradient(135deg, " + col.sw[0] + " 54.5%, " + col.sw[1] + " 55.5%)";   // diagonale lissee
       b.appendChild(chip);
       b.appendChild(document.createTextNode(col.name));
       if (takenBy) {                                // couleur gardée à pleine intensité, « prise par <pseudo> » à côté

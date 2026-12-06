@@ -426,9 +426,9 @@ svg.mq-mini.lost { opacity: .6; }
 .swatch .chip { width: 100%; max-width: 72px; height: 34px; border-radius: 10px; border: 2px solid rgba(255,255,255,.25); box-sizing: border-box; }
 .swatch { padding: 6px 4px; }
 /* 06/12 : rectangle coupe en deux (degrade pose en ligne par profil.js) : le fond va jusque sous le contour (sinon il
-   se repetait dessous et la moitie opposee faisait un lisere de couleur) ; contour transparent + ombre neutre. */
+   se repetait dessous et la moitie opposee faisait un lisere de couleur) ; contour transparent + ombre legere tres peu opaque. */
 .swatch .chip { border-color: transparent; background-origin: border-box !important; background-clip: border-box !important;
-  box-shadow: 0 0 0 1px rgba(0,0,0,.35); }
+  box-shadow: 0 1px 2px rgba(0,0,0,.18); }
 .swatch.taken .chip { border-color: rgba(255,255,255,.6); }
 
 /* ---- bêta, étape 9 : fenêtre de confirmation du déplacement */
