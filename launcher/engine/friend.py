@@ -980,8 +980,7 @@ class Friend:
             return self._reply({"ok": False, "message": "lance d'abord le test"})
         text = nettest.mask_user(res.get("base_report", res["report"]) + self._bridge_journals()
                                  + self.previous_crashes())     # etape 15 bis : plantage d'un pont
-        if nettest.hide_addresses_get(self._config_dir):  # etape 10 : meme texte que celui affiche
-            text = nettest.mask_addresses(text)
+        text = nettest.mask_text(text, self._config_dir)   # cases IP / MAC / pseudo : meme texte que celui affiche
         ok = nettest.copy_to_clipboard(text)
         return self._reply({"ok": ok, "message": "rapport copie : colle-le (Ctrl+V) dans Discord pour l'hote" if ok else
                             "copie impossible : selectionne le texte du rapport et fais Ctrl+C"})

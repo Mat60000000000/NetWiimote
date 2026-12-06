@@ -349,14 +349,16 @@ window.addEventListener("pywebviewready", () => {
   $("update-anyway-btn").addEventListener("click", () => order(api.friend_update_anyway()));
   $("test-btn").addEventListener("click", async () => order(api.friend_test($("host").value, $("code").value, await decodeInfo())));
   $("copy-btn").addEventListener("click", () => order(api.friend_copy_report()));
-  api.report_mask_get().then(r => {                     // etape 10 : config local ; beta seulement
-    $("mask-box").checked = !!(r && r.on); maskAllowed = !!(r && r.beta); testShown = null; refresh();
+  api.report_mask_get().then(r => {                     // trois cases IP / MAC / pseudo : config local ; beta seulement
+    for (const k of ["ip", "mac", "pseudo"]) $("mask-" + k).checked = !!(r && r[k]);
+    maskAllowed = !!(r && r.beta); testShown = null; refresh();
   });
-  $("mask-box").addEventListener("change", async ev => {
-    await api.report_mask_set(ev.target.checked);
-    testShown = null;                                   // le texte affiche change : redessiner
-    refresh();
-  });
+  for (const k of ["ip", "mac", "pseudo"])
+    $("mask-" + k).addEventListener("change", async ev => {
+      await api.report_masks_set(k, ev.target.checked);
+      testShown = null;                                 // le texte affiche change : redessiner
+      refresh();
+    });
   $("gpwin-open").addEventListener("click", () => order(api.friend_gamepad_open()));
   $("gpwin-close").addEventListener("click", () => order(api.friend_gamepad_close()));
   $("gp-display").addEventListener("change", ev => order(api.friend_gamepad_display(parseInt(ev.target.value, 10))));

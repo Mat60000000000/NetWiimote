@@ -634,17 +634,105 @@ KEEP = {"127.0.0.1", "::1"}                     # ce PC lui-meme : rien de perso
 _VERSION_BEFORE = re.compile(r"(?i)(?:\bpilotes?|\bdrivers?|\bversions?|\bver\.?|\bv)\s*[:=]?\s*\(?\s*$")
 
 
-def hide_addresses_get(config_dir=None):
-    """Case cochee ET mode beta (beta decochee : jamais de masquage des adresses, comme avant l'etape 10)."""
+# Trois cases (beta, 07/12/2026) : « Masquer les IP », « Masquer les MAC », « Masquer mon pseudo » (independantes).
+# Ancienne case unique {"masquer_adresses": true} : relue comme IP + MAC cochees (fichier reecrit au premier clic).
+# Fichier illisible : tout decoche. Le nom du compte Windows est TOUJOURS masque (mask_user), sans case.
+MASK_KINDS = ("ip", "mac", "pseudo")
+MASK_KEYS = {"ip": "masquer_ip", "mac": "masquer_mac", "pseudo": "masquer_pseudo"}
+PSEUDO_MASK = "(pseudo masque)"
+
+
+def masks_saved(config_dir=None):
+    """Choix enregistres (sans regarder la beta) : {"ip", "mac", "pseudo"} ; migration de l'ancienne case."""
+    from . import settings
+    path = os.path.join(config_dir or settings.CONFIG_DIR, REPORT_FILE)
+    off = {k: False for k in MASK_KINDS}
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        return off
+    if not isinstance(data, dict):
+        return off
+    if any(v in data for v in MASK_KEYS.values()):
+        return {k: data.get(MASK_KEYS[k]) is True for k in MASK_KINDS}
+    old = data.get(HIDE_KEY) is True
+    return {"ip": old, "mac": old, "pseudo": False}
+
+
+def masks_get(config_dir=None):
+    """Cases cochees ET mode beta (beta decochee : rien de masque, a part le compte Windows)."""
     from . import settings, profile
     cfg = config_dir or settings.CONFIG_DIR
-    data = settings.load(REPORT_FILE, {HIDE_KEY: False}, cfg)
-    return data.get(HIDE_KEY) is True and profile.get_beta(cfg)
+    saved = masks_saved(cfg)
+    beta = profile.get_beta(cfg)
+    return {k: bool(saved[k] and beta) for k in MASK_KINDS}
+
+
+def masks_set(kind, on, config_dir=None):
+    from . import settings
+    if kind not in MASK_KINDS:
+        return False
+    cfg = config_dir or settings.CONFIG_DIR
+    cur = masks_saved(cfg)
+    cur[kind] = bool(on)
+    return bool(settings.save(REPORT_FILE, {MASK_KEYS[k]: cur[k] for k in MASK_KINDS}, cfg))
+
+
+def hide_addresses_get(config_dir=None):
+    """Compatibilite : vrai si les IP ou les MAC sont masquees (beta)."""
+    m = masks_get(config_dir)
+    return m["ip"] or m["mac"]
 
 
 def hide_addresses_set(on, config_dir=None):
-    from . import settings
-    return bool(settings.save(REPORT_FILE, {HIDE_KEY: bool(on)}, config_dir or settings.CONFIG_DIR))
+    """Compatibilite (ancienne case unique) : IP et MAC ensemble."""
+    return masks_set("ip", on, config_dir) and masks_set("mac", on, config_dir)
+
+
+def user_pseudos(config_dir=None):
+    """Pseudos choisis par l'utilisateur sur ce PC (ami : ami.json et profil ; hote : profil hote), du plus long au
+    plus court. Jamais le texte par defaut « Hote »."""
+    from . import settings, profile
+    cfg = config_dir or settings.CONFIG_DIR
+    names = set()
+    try:
+        names.add(str(settings.load("ami.json", {"pseudo": ""}, cfg).get("pseudo") or ""))
+    except Exception:
+        pass
+    for sub in (None, profile.HOST_PROFILE_DIR):
+        try:
+            store = profile.ProfileStore(cfg) if sub is None else profile.ProfileStore(cfg, sub)
+            names.add(store.pseudo(""))
+        except Exception:
+            pass
+    return sorted((" ".join(n.split()) for n in names if len(" ".join(n.split())) >= 2), key=len, reverse=True)
+
+
+def mask_pseudo(text, pseudos):
+    if not isinstance(text, str) or not text:
+        return text
+    for p in pseudos or ():
+        text = re.sub(r"(?i)(?<!\w)%s(?!\w)" % re.escape(p), PSEUDO_MASK, text)
+    return text
+
+
+def apply_masks(text, masks, pseudos=(), computer_names=None):
+    """Texte avec ce que les cases demandent (masks = {"ip", "mac", "pseudo"} ou bool = IP + MAC)."""
+    if isinstance(masks, bool):
+        masks = {"ip": masks, "mac": masks, "pseudo": False}
+    masks = masks or {}
+    if masks.get("ip") or masks.get("mac"):
+        text = mask_addresses(text, computer_names, ip=bool(masks.get("ip")), mac=bool(masks.get("mac")))
+    if masks.get("pseudo"):
+        text = mask_pseudo(text, pseudos)
+    return text
+
+
+def mask_text(text, config_dir=None):
+    """Rapport copie / journal affiche : les cases cochees sur ce PC (le compte Windows est masque a part)."""
+    m = masks_get(config_dir)
+    return apply_masks(text, m, user_pseudos(config_dir) if m["pseudo"] else ())
 
 
 def _computer_names():
@@ -656,41 +744,58 @@ def _computer_names():
     return sorted((n for n in names if len(n) >= 2), key=len, reverse=True)
 
 
-def mask_addresses(text, computer_names=None):
-    """Adresses IP (IPv4, IPv6) et MAC -> forme masquee, sauf 127.0.0.1 et ::1 ; nom du PC -> PC-xxx. Le reste ne
-    change pas."""
+def mask_addresses(text, computer_names=None, ip=True, mac=True):
+    """Adresses IP (IPv4, IPv6 ; avec le nom du PC -> PC-xxx) et/ou MAC -> forme masquee, sauf 127.0.0.1 et ::1.
+    Le reste ne change pas."""
     if not isinstance(text, str) or not text:
         return text
-    def v4(m):
-        a = m.group(1)
-        if a in KEEP or a.startswith("0.") or _VERSION_BEFORE.search(m.string, max(0, m.start() - 20), m.start()):
-            return a
-        return IPV4_MASK
-    text = _IPV4.sub(v4, text)
+    if ip:
+        def v4(m):
+            a = m.group(1)
+            if a in KEEP or a.startswith("0.") or _VERSION_BEFORE.search(m.string, max(0, m.start() - 20), m.start()):
+                return a
+            return IPV4_MASK
+        text = _IPV4.sub(v4, text)
 
-    def v6(m):
-        a = m.group(1)
-        if a in KEEP or a == "::" or a.count(":") < 2:
-            return m.group(0)
-        return IPV6_MASK
-    text = _IPV6.sub(v6, text)
-    text = _MAC.sub(MAC_MASK, text)                   # etape 10 bis
-    for n in (_computer_names() if computer_names is None else computer_names):
-        text = re.sub(r"(?i)(?<![\w-])%s(?![\w-])" % re.escape(n), PC_MASK, text)
+        def v6(m):
+            a = m.group(1)
+            if a in KEEP or a == "::" or a.count(":") < 2:
+                return m.group(0)
+            return IPV6_MASK
+        text = _IPV6.sub(v6, text)
+    if mac:
+        text = _MAC.sub(MAC_MASK, text)                   # etape 10 bis
+    if ip:
+        for n in (_computer_names() if computer_names is None else computer_names):
+            text = re.sub(r"(?i)(?<![\w-])%s(?![\w-])" % re.escape(n), PC_MASK, text)
     return text
 
 
-def report_view(res, hide=None, config_dir=None, computer_names=None):
-    """Copie du resultat d'un test telle qu'elle doit etre affichee / copiee : adresses masquees si la case est cochee
-    (hide None = lire config\\rapport.json). Le resultat d'origine n'est jamais modifie."""
+def report_view(res, hide=None, config_dir=None, computer_names=None, pseudos=None):
+    """Copie du resultat d'un test telle qu'elle doit etre affichee / copiee : ce que les cases demandent
+    (hide None = lire config\\rapport.json ; True/False = IP + MAC ; ou {"ip", "mac", "pseudo"}).
+    Le resultat d'origine n'est jamais modifie."""
     if not isinstance(res, dict):
         return res
     if hide is None:
-        hide = hide_addresses_get(config_dir)
+        hide = masks_get(config_dir)
+    if isinstance(hide, bool):
+        hide = {"ip": hide, "mac": hide, "pseudo": False}
     out = dict(res)
     out["lines"] = [dict(l) if isinstance(l, dict) else l for l in res.get("lines") or []]
-    if not hide:
+    if not any(hide.get(k) for k in MASK_KINDS):
         return out
+    if hide.get("pseudo") and pseudos is None:
+        pseudos = user_pseudos(config_dir)
+    for k in ("report", "base_report"):
+        if k in out:
+            out[k] = apply_masks(out[k], hide, pseudos, computer_names)
+    for l in out["lines"]:
+        if isinstance(l, dict):
+            for k in ("title", "text", "action"):
+                if k in l:
+                    l[k] = apply_masks(l[k], hide, pseudos, computer_names)
+    return out
     for k in ("report", "base_report"):
         if k in out:
             out[k] = mask_addresses(out[k], computer_names)

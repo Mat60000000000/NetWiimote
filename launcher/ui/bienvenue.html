@@ -97,7 +97,7 @@ html:has(body.welcome), body.welcome { background: #0e141b; color: #e6edf3; }
     <div id="test-lines"></div>
   </div>
   <p><button id="retest-btn" disabled>Refaire le test</button> <button id="copy-btn" class="hidden">Copier le rapport</button>
-    <label class="small hidden" id="mask-label" title="Remplace les adresses IP et MAC (et le nom du PC) par des x dans le texte affiché et copié ; 127.0.0.1 reste."><input type="checkbox" id="mask-box"> Masquer les adresses (IP et MAC)</label></p>
+    <span class="small hidden" id="mask-label"><label title="Remplace les adresses IP (et le nom du PC) par des x dans le texte affiché et copié ; 127.0.0.1 reste."><input type="checkbox" id="mask-ip"> Masquer les IP</label> <label title="Remplace les adresses MAC par des x dans le texte affiché et copié."><input type="checkbox" id="mask-mac"> Masquer les MAC</label> <label title="Remplace ton pseudo par « (pseudo masque) » dans le texte affiché et copié."><input type="checkbox" id="mask-pseudo"> Masquer mon pseudo</label></span></p>
   <details id="raw-box" class="hidden"><summary class="small">Texte du rapport</summary><pre id="raw"></pre></details>
   <p class="msg warn hidden" id="red-note">Il reste du rouge. Tu peux continuer, refais le test plus tard (Avancé).</p>
 </div>

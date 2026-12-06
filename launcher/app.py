@@ -462,20 +462,23 @@ class Api:
         res = getattr(self, "_host_check_last", None)
         return nettest.report_view(res, config_dir=settings.CONFIG_DIR) if res else None
 
-    def report_mask_get(self):                           # etape 10 : case « Masquer les adresses » (config local seulement)
-        return {"on": nettest.hide_addresses_get(settings.CONFIG_DIR), "beta": profile.get_beta(settings.CONFIG_DIR)}
+    def report_mask_get(self):                           # trois cases « Masquer les IP / MAC / mon pseudo » (config local)
+        m = nettest.masks_get(settings.CONFIG_DIR)
+        return dict(m, on=m["ip"] or m["mac"], beta=profile.get_beta(settings.CONFIG_DIR))
 
-    def report_mask_set(self, on):
+    def report_mask_set(self, on):                       # ancienne case unique (compatibilite) : IP + MAC
         ok = nettest.hide_addresses_set(bool(on), settings.CONFIG_DIR)
         return {"ok": ok, "on": nettest.hide_addresses_get(settings.CONFIG_DIR)}
+
+    def report_masks_set(self, kind, on):                # une des trois cases : "ip", "mac" ou "pseudo"
+        ok = nettest.masks_set(str(kind), bool(on), settings.CONFIG_DIR)
+        return dict(nettest.masks_get(settings.CONFIG_DIR), ok=ok)
 
     def logs_previous_get(self):                         # beta (etape 15 bis) : volet « Journal precedent »
         """Journaux du lancement precedent (lanceur, ponts, agent), nom du compte masque, adresses selon la case."""
         if not profile.get_beta(settings.CONFIG_DIR):
             return {"beta": False, "text": ""}
-        text = nettest.mask_user(journaux.texte_precedents(settings.CONFIG_DIR))
-        if nettest.hide_addresses_get(settings.CONFIG_DIR):
-            text = nettest.mask_addresses(text)
+        text = nettest.mask_text(nettest.mask_user(journaux.texte_precedents(settings.CONFIG_DIR)), settings.CONFIG_DIR)
         return {"beta": True, "text": text or "(aucun journal précédent pour l'instant)"}
 
     def logs_previous_copy(self):                        # bouton « Copier » du volet : MEME texte que celui affiche
@@ -501,8 +504,8 @@ class Api:
 
     def host_copy_report(self, text):                    # premier lancement guide (etape C) : rapport du test hote
         text = nettest.mask_user(str(text)) if text else text         # masque aussi ici (2e securite)
-        if text and nettest.hide_addresses_get(settings.CONFIG_DIR):  # etape 10 : idem pour les adresses
-            text = nettest.mask_addresses(text)
+        if text:                                                      # cases IP / MAC / pseudo cochees
+            text = nettest.mask_text(text, settings.CONFIG_DIR)
         ok = bool(text) and nettest.copy_to_clipboard(text)
         return {"ok": ok, "message": "rapport copie : colle-le (Ctrl+V) ou tu veux" if ok else
                 "copie impossible : ouvre « Texte du rapport », selectionne-le et fais Ctrl+C"}

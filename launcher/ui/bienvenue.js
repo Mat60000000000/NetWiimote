@@ -236,12 +236,13 @@ window.addEventListener("pywebviewready", async () => {
     finish();
   });
   $("retest-btn").addEventListener("click", () => { if (!testing) startTest(); });
-  call("report_mask_get").then(r => {                   // etape 10 : config local ; beta seulement
-    $("mask-box").checked = !!(r && r.on); maskAllowed = !!(r && r.beta);
+  call("report_mask_get").then(r => {                   // trois cases IP / MAC / pseudo : config local ; beta seulement
+    for (const k of ["ip", "mac", "pseudo"]) $("mask-" + k).checked = !!(r && r[k]);
+    maskAllowed = !!(r && r.beta);
     $("mask-label").classList.toggle("hidden", !maskAllowed || $("copy-btn").classList.contains("hidden"));
   });
-  $("mask-box").addEventListener("change", async ev => {
-    await call("report_mask_set", ev.target.checked);
+  for (const k of ["ip", "mac", "pseudo"]) $("mask-" + k).addEventListener("change", async ev => {
+    await call("report_masks_set", k, ev.target.checked);
     if (testing) return;
     if (role === "host") {
       const r = await call("host_check_last");

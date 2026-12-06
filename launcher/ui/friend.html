@@ -43,7 +43,7 @@
   <p class="small error">⚠ Le test de débit envoie des données pendant 3 s : il est sauté si quelqu'un regarde la
     diffusion (elle saccaderait). <span id="test-when">Lance-le plutôt avant la partie.</span></p>
   <p><button id="test-btn">Tester ma connexion et mon PC</button> <button id="copy-btn" class="hidden">Copier le rapport</button>
-    <label class="small hidden" id="mask-label" title="Remplace les adresses IP et MAC (et le nom du PC) par des x dans le texte affiché et copié ; 127.0.0.1 reste."><input type="checkbox" id="mask-box"> Masquer les adresses (IP et MAC)</label>
+    <span class="small hidden" id="mask-label"><label title="Remplace les adresses IP (et le nom du PC) par des x dans le texte affiché et copié ; 127.0.0.1 reste."><input type="checkbox" id="mask-ip"> Masquer les IP</label> <label title="Remplace les adresses MAC par des x dans le texte affiché et copié."><input type="checkbox" id="mask-mac"> Masquer les MAC</label> <label title="Remplace ton pseudo par « (pseudo masque) » dans le texte affiché et copié."><input type="checkbox" id="mask-pseudo"> Masquer mon pseudo</label></span>
     <span id="test-status" class="small muted"></span></p>
   <div id="test-lines"></div>
   <details id="test-raw-box" class="hidden"><summary class="small">Texte du rapport</summary><pre id="test-raw" class="small"></pre></details>
