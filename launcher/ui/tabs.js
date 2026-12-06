@@ -134,11 +134,13 @@ const NWTabs = (() => {
       right.appendChild(next);
       top.append(left, right);
       game.append(code, top);
+      // « Wiimote de ce PC » (bouton « Chercher les Wiimotes ») : reste dans « Ma partie », sous le tableau
+      for (const sct of gameSecs.filter(s => s.dataset.order === "board")) move(sct, game);
       // anciennes cartes -> « Avancé » (section déplacée telle quelle, avec ses boutons)
       const assign = el("section", "assign-box");
       assign.appendChild(el("h2", null, "Attribution des manettes"));
       adv.appendChild(assign);
-      for (const sct of gameSecs) move(sct, assign);
+      for (const sct of gameSecs.filter(s => s.dataset.order !== "board")) move(sct, assign);
       const cards = el("div", "player-cards");           // cartes des joueurs (remplies par app.js, mêmes boutons)
       cards.id = "player-cards";
       const table = assign.querySelector("table");

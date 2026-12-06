@@ -368,11 +368,11 @@ def image_name(path):
 def running_images():
     try:
         r = subprocess.run(["tasklist", "/FO", "CSV", "/NH"], capture_output=True, text=True, timeout=10,
-                           creationflags=NO_WINDOW)
+                           errors="replace", creationflags=NO_WINDOW)
     except (OSError, subprocess.SubprocessError):
         return set()
     names = set()
-    for line in r.stdout.splitlines():
+    for line in (r.stdout or "").splitlines():       # sortie vide ou illisible : aucun processus vu
         if line.startswith('"'):
             names.add(line.split('","', 1)[0].strip('"').lower())
     return names

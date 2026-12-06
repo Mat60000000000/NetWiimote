@@ -143,3 +143,38 @@ def detect(probes=None):
     found = [i for i in order if i in ids]
     lines = [NAMES[i] for i in found] + (["Bluetooth du PC (une manette y est appairee)"] if bt else [])
     return {"ok": not errors, "ids": found, "bluetooth": "oui" if bt else None, "lines": lines, "errors": errors}
+
+
+# ---------------------------------------------------------------- bouton « Chercher les Wiimotes » de la page hote
+HOST_HINT = "La Wiimote de l'hôte se règle directement dans Cemu (Options > Paramètres des manettes)."
+
+
+def host_wiimotes(probes=None):
+    """Option A : VERIFICATION seulement (aucune connexion, appairage, ecriture ni appel reseau ; pas de sc2dsu).
+    Reutilise find_bars et list_devices ci-dessus. Wiimote = 057E:0306/0330 vue en Bluetooth (connectee, ou appairee
+    et gardee par Windows). {"bar": bool, "wiimote": bool, "text": texte en francais, "errors": [...]}. Jamais d'exception."""
+    p = default_probes() if probes is None else probes
+    bar, wii, errors = False, False, []
+    try:
+        bars, err = p["find_bars"]()
+        bar = bool(bars)
+        if err:
+            errors.append("Dolphin Bar : " + str(err))
+    except Exception as e:
+        errors.append("Dolphin Bar : %s" % type(e).__name__)
+    try:
+        listing = p["list_devices"]() or {}
+        paired = set(str(x).upper() for x in (listing.get("paired") or []))
+        for d in listing.get("devices") or []:
+            m = DEV.search(str(d.get("id") or "")) if isinstance(d, dict) else None
+            if not m or _bus(d) != "bt" or m.group(1).upper() != "057E" or m.group(2).upper() not in ("0306", "0330"):
+                continue
+            if d.get("present") is not False or "057E:%s" % m.group(2).upper() in paired:
+                wii = True
+    except Exception as e:
+        errors.append("Wiimote : %s" % type(e).__name__)
+    found = (["Dolphin Bar détectée"] if bar else []) + (["Wiimote détectée"] if wii else [])
+    text = (" ; ".join(found) + ".") if found else "Aucune Wiimote trouvée : allume la Dolphin Bar / appuie sur 1+2."
+    if errors and not found:
+        text += " (liste des périphériques illisible)"
+    return {"bar": bar, "wiimote": wii, "text": text + " " + HOST_HINT, "errors": errors}

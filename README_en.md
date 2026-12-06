@@ -29,7 +29,8 @@ One installer for everyone: `NetWiimote_Setup.exe` (from **Releases**). Choose y
   does not do it): click « Installer les profils manette NetWiimote » (tab « Avancé »), then in Cemu, Options >
   input settings, for each friend's place (Controller 2, 3…) pick the profile « NetWiimote pont N » (N = that
   place's bridge number) and click « Charger » (load). The host's own Wiimote is set up directly in Cemu, as usual,
-  not through the launcher. Give friends your address, the session code and their bridge number. The
+  not through the launcher; the « Chercher les Wiimotes » button (tab « Ma partie ») only checks that
+  this PC sees your Dolphin Bar or Wiimote, without connecting or changing anything. Give friends your address, the session code and their bridge number. The
   launcher then shows who is where and can swap players (« Changer de numéro ») or hand over the GamePad (« Donner le
   GamePad »). *(Beta: the host can offer each friend the first free bridge automatically.)*
 - **Friend:** choose « Je rejoins un ami », enter the host address, your nickname and the session code, set

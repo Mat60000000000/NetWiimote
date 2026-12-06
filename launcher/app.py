@@ -150,6 +150,22 @@ class Api:
         finally:
             self._detect_lock.release()
 
+    # bouton « Chercher les Wiimotes » de la page hote (pour tous, sans beta) : verification seulement, rien n'est
+    # connecte, appaire, ecrit ni envoye sur le reseau (liste des peripheriques de Windows, lue seulement)
+    _host_wii_lock = threading.Lock()
+
+    def host_wiimote_check(self):
+        if not self._host_wii_lock.acquire(blocking=False):
+            return {"ok": False, "busy": True, "text": "recherche déjà en cours"}
+        try:
+            out = materiel_detect.host_wiimotes()
+            out["ok"] = True
+            return out
+        except Exception as e:
+            return {"ok": False, "text": "recherche impossible (%s)" % type(e).__name__}
+        finally:
+            self._host_wii_lock.release()
+
     # etape 7 (beta) : lignes du test (page ami et guide) a afficher selon « Mon materiel ». Lecture seule ; le rapport
     # a copier reste complet. Beta decochee, materiel jamais rempli ou erreur : toutes les lignes, rien de plus.
     def test_view(self, lines):

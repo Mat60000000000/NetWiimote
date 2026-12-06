@@ -83,6 +83,8 @@ Tu choisis ton rôle au premier lancement.
 7. Lance ton jeu. Ensuite, le lanceur montre qui est à quelle place. Tu peux échanger deux joueurs
    (**« Changer de numéro »**) ou **« Donner le GamePad »** sans rouvrir les réglages de Cemu.
    *(Bêta : l'hôte peut aussi proposer tout seul à chaque ami le premier pont libre.)*
+   Ta propre Wiimote se règle dans Cemu ; le bouton **« Chercher les Wiimotes »** (onglet **Ma partie**) vérifie
+   seulement que ce PC voit ta Dolphin Bar ou ta Wiimote, sans rien connecter ni modifier.
 
 ![Premier lancement : choix du rôle, « Je suis l'hôte » ou « Je rejoins un ami »](docs/captures/choix_du_role.png)
 

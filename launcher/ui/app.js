@@ -510,8 +510,25 @@ async function installCemuProfiles() {           // beta (etape 9A) : seulement 
   } finally { btn.disabled = false; }
 }
 
+// « Chercher les Wiimotes » (page hote) : verification seulement, rien n'est connecte ni modifie
+async function hostSearchWiimotes() {
+  const btn = $("host-search-btn"), msg = $("host-search-text");
+  btn.disabled = true;
+  msg.textContent = "Recherche...";
+  msg.className = "small";
+  try {
+    const r = await api.host_wiimote_check();
+    msg.textContent = r.text;
+    msg.className = "small " + (r.ok && (r.bar || r.wiimote) ? "ok" : (r.ok ? "" : "error"));
+  } catch (e) {
+    msg.textContent = "recherche impossible";
+    msg.className = "small error";
+  } finally { btn.disabled = false; }
+}
+
 window.addEventListener("pywebviewready", () => {
   api = window.pywebview.api;
+  $("host-search-btn").addEventListener("click", hostSearchWiimotes);
   $("local-btn").addEventListener("click", () => order(localOurs ? api.local_pad_stop() : api.local_pad_start()));
   $("local-take-btn").addEventListener("click", () => order(api.take_gamepad_local()));
   $("fw-configure-btn").addEventListener("click", () => order(api.firewall_configure()));
