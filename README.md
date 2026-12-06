@@ -180,7 +180,8 @@ Voici les problèmes qu'on a déjà rencontrés et ce qui a marché chez nous. �
   devant la Dolphin Bar. Astuce : maintiens Moins pendant 1 seconde, le curseur revient au centre (ça a marché en test).
 
 Si ça ne marche pas : lance le test, clique sur « Copier le rapport », et envoie-le à l'hôte ou sur le Discord
-(avant de le poster en public, coche « Masquer les adresses (IP et MAC) » : voir « Aide » juste en dessous).
+(avant de le poster en public, coche « Masquer les IP », « Masquer les MAC » ou « Masquer mon pseudo » : voir « Aide »
+juste en dessous).
 
 ---
 
@@ -196,9 +197,9 @@ Quelque chose ne marche pas ?
 3. Colle ce rapport dans un message à l'hôte, ou sur le Discord (lien plus bas).
 
 > **Avant de partager le rapport.** Ton **nom de compte Windows** est toujours masqué dans les chemins de fichiers
-> (`C:\Users\xxx\...`). Coche la case **« Masquer les adresses (IP et MAC) »**, à côté de « Copier le rapport »,
-> pour remplacer aussi **l'adresse de l'hôte et celle de ton PC** (et le nom du PC) par des `x`, avant de le
-> coller dans un endroit public (Discord, forum).
+> (`C:\Users\xxx\...`). À côté de « Copier le rapport », trois cases (bêta, décochées par défaut) :
+> **« Masquer les IP »** (adresses de l'hôte et de ton PC, et le nom du PC), **« Masquer les MAC »** et
+> **« Masquer mon pseudo »**. Coche celles que tu veux avant de coller le rapport dans un endroit public (Discord, forum).
 
 ![Le bouton « Copier le rapport », à côté de « Tester ma connexion et mon PC »](docs/captures/copier_le_rapport.png)
 

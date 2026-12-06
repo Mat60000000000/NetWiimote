@@ -88,13 +88,13 @@ These are problems we have already met and what worked for us. It may not work e
   front of the Dolphin Bar. Tip: hold Minus for 1 second, the cursor comes back to the center (it worked in our tests).
 
 If it does not help: run the test, click « Copier le rapport » (copy report) and send it to the host or on Discord
-(before posting it publicly, tick « Masquer les adresses (IP et MAC) »: see « Help » just below).
+(before posting it publicly, tick « Masquer les IP », « Masquer les MAC » or « Masquer mon pseudo »: see « Help » below).
 
 ## Help
 In the launcher, run the test, click **« Copier le rapport »** (copy report) and send it to the host or on Discord.
-Your **Windows account name** is always hidden in file paths (`C:\Users\xxx\...`). Tick **« Masquer les adresses
-(IP et MAC) »** (hide addresses), next to « Copier le rapport », to also replace the host's and your PC's addresses
-(and the PC name) with `x` before posting it anywhere public.
+Your **Windows account name** is always hidden in file paths (`C:\Users\xxx\...`). Next to « Copier le rapport »,
+three boxes (beta, off by default): **« Masquer les IP »** (IP addresses and PC name), **« Masquer les MAC »** (MAC
+addresses) and **« Masquer mon pseudo »** (your nickname). Tick the ones you want before posting it anywhere public.
 
 ## License and credits
 NetWiimote: **Mozilla Public License 2.0** (`LICENSE`). Third-party software and licenses: **`LICENCES_TIERCES.txt`**.
