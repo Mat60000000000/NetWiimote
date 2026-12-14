@@ -80,9 +80,12 @@ Tu choisis ton rôle au premier lancement.
    Cemu enregistre en fermant la fenêtre.
    **Ta propre Wiimote** (celle de l'hôte) se règle directement dans Cemu, comme d'habitude : elle ne passe pas
    par le lanceur.
-6. Donne à tes amis **l'adresse** de ton PC, le **code de session** affiché par le lanceur, et le **numéro de pont**
+6. **Une seule fois, pour que tes amis entendent le jeu** : dans **Cemu NetWiimote**, **Options → Paramètres
+   généraux**, onglet **Audio**, partie **TV** : choisis **Device = « NetWiimote (diffusion TV + ce PC) »**
+   (et pas « Primary Sound Driver »). Tu entends toujours le jeu sur ton PC.
+7. Donne à tes amis **l'adresse** de ton PC, le **code de session** affiché par le lanceur, et le **numéro de pont**
    de leur place.
-7. Lance ton jeu. Ensuite, le lanceur montre qui est à quelle place. Tu peux échanger deux joueurs
+8. Lance ton jeu. Ensuite, le lanceur montre qui est à quelle place. Tu peux échanger deux joueurs
    (**« Changer de numéro »**) ou **« Donner le GamePad »** sans rouvrir les réglages de Cemu.
    *(Bêta : l'hôte peut aussi proposer tout seul à chaque ami le premier pont libre.)*
    Ta propre Wiimote se règle dans Cemu ; le bouton **« Chercher les Wiimotes »** (onglet **Ma partie**) vérifie

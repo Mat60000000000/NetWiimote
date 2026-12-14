@@ -30,7 +30,9 @@ One installer for everyone: `NetWiimote_Setup.exe` (from **Releases**). Choose y
   **firewall**, accept (or use « Configurer le pare-feu », tab « Avancé »). **Once, by hand in Cemu** (the launcher
   does not do it): click « Installer les profils manette NetWiimote » (tab « Avancé »), then in Cemu, Options >
   input settings, for each friend's place (Controller 2, 3…) pick the profile « NetWiimote pont N » (N = that
-  place's bridge number) and click « Charger » (load). The host's own Wiimote is set up directly in Cemu, as usual,
+  place's bridge number) and click « Charger » (load). **Once, so friends hear the game:** in Cemu, Options >
+  General settings, tab Audio, TV part: set Device to « NetWiimote (diffusion TV + ce PC) » (not « Primary Sound
+  Driver »); you still hear the game on your PC. The host's own Wiimote is set up directly in Cemu, as usual,
   not through the launcher; the « Chercher les Wiimotes » button (tab « Ma partie ») only checks that
   this PC sees your Dolphin Bar or Wiimote, without connecting or changing anything. Give friends your address, the session code and their bridge number. The
   launcher then shows who is where and can swap players (« Changer de numéro ») or hand over the GamePad (« Donner le
