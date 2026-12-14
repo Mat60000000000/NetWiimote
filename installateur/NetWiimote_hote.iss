@@ -59,9 +59,11 @@ OutputBaseFilename=NetWiimote_Setup
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
+; logo : installateur\logo\netwiimote.ico (fait depuis logo\logo_netwiimote.png)
+SetupIconFile=logo\netwiimote.ico
 ChangesEnvironment=yes
 UninstallDisplayName=NetWiimote
-UninstallDisplayIcon={app}\python\pythonw.exe
+UninstallDisplayIcon={app}\ui\netwiimote.ico
 SetupLogging=yes
 ArchiveExtraction=full
 
@@ -80,9 +82,9 @@ Name: "bureau"; Description: "Créer les raccourcis sur le bureau (NetWiimote et
 Source: "{#Source}\*"; DestDir: "{app}"; Excludes: "\config\*,\LISEZ_MOI.txt,maquette*,historique_*.txt,__pycache__,*.pyc,*.key,*.crt,*.pem,otp.bin,seeprom.bin,keys.txt,\cemu\mlc01\*,settings.xml"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{autoprograms}\NetWiimote"; Filename: "{app}\python\pythonw.exe"; Parameters: """{app}\app.py"""; WorkingDir: "{app}"; Comment: "Jouer à plusieurs avec de vraies Wiimotes"
+Name: "{autoprograms}\NetWiimote"; Filename: "{app}\python\pythonw.exe"; Parameters: """{app}\app.py"""; WorkingDir: "{app}"; IconFilename: "{app}\ui\netwiimote.ico"; Comment: "Jouer à plusieurs avec de vraies Wiimotes"
 Name: "{autoprograms}\Cemu NetWiimote"; Filename: "{app}\cemu\lancer_cemu_netwiimote.bat"; WorkingDir: "{app}\cemu"; IconFilename: "{app}\cemu\Cemu.exe"; Comment: "Cemu modifié pour NetWiimote (mêmes jeux et sauvegardes que Cemu)"
-Name: "{autodesktop}\NetWiimote"; Filename: "{app}\python\pythonw.exe"; Parameters: """{app}\app.py"""; WorkingDir: "{app}"; Tasks: bureau
+Name: "{autodesktop}\NetWiimote"; Filename: "{app}\python\pythonw.exe"; Parameters: """{app}\app.py"""; WorkingDir: "{app}"; IconFilename: "{app}\ui\netwiimote.ico"; Tasks: bureau
 Name: "{autodesktop}\Cemu NetWiimote"; Filename: "{app}\cemu\lancer_cemu_netwiimote.bat"; WorkingDir: "{app}\cemu"; IconFilename: "{app}\cemu\Cemu.exe"; Tasks: bureau
 
 [UninstallDelete]

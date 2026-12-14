@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/logo.png" width="128" alt="NetWiimote logo"></p>
+
 # NetWiimote
 
 **Play Wii U games together, remotely, with real Wiimotes.**

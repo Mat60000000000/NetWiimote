@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/logo.png" width="128" alt="Logo NetWiimote"></p>
+
 # NetWiimote
 
 **Jouer à plusieurs, à distance, à des jeux Wii U, avec de vraies Wiimotes.**

@@ -5,6 +5,7 @@ Pages : ui/start.html (choix du role), ui/index.html (hote), ui/friend.html (ami
 dans config/launcher.json : au lancement suivant, on arrive directement sur la bonne page.
 Premier lancement guide : engine/firstrun.py (ui/bienvenue.html, seulement sur une installation neuve du setup unique)."""
 import base64
+import inspect
 import os
 import sys
 import threading
@@ -34,6 +35,7 @@ from engine import pad_states as pad_states_mod
 HERE = os.path.dirname(os.path.abspath(__file__))
 HOST_KEY = "hote"          # cle de l'hote dans le registre des profils
 PAGES = {"host": "index.html", "friend": "friend.html", None: "start.html"}
+ICON = os.path.join(HERE, "ui", "netwiimote.ico")   # icone de la fenetre (fichier local)
 
 
 class Api:
@@ -590,6 +592,17 @@ class Api:
         return self._friend().gamepad_window_close()
 
 
+def _start_options():
+    """Icone de la fenetre si cette version de pywebview la prend (parametre icon) et si le fichier existe ;
+    sinon rien (l'icone de pythonw.exe, comme avant)."""
+    try:
+        if os.path.isfile(ICON) and "icon" in inspect.signature(webview.start).parameters:
+            return {"icon": ICON}
+    except (TypeError, ValueError):
+        pass
+    return {}
+
+
 def main():
     # beta (invitations Discord) : une seule fenetre. Ouvert par Discord (« Rejoindre ») alors qu'un lanceur tourne
     # deja : on se ferme tout de suite, l'invitation arrive au lanceur deja ouvert (evenement ACTIVITY_JOIN).
@@ -610,7 +623,7 @@ def main():
         page = PAGES.get(settings.get_role(), "start.html")
     try:
         webview.create_window("NetWiimote", os.path.join(HERE, "ui", page), js_api=api, width=900, height=760)
-        webview.start()
+        webview.start(**_start_options())
     finally:
         api._close()          # ferme le relais, les ponts, l'agent et sc2dsu (s'il a ete lance par nous)
 

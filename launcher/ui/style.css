@@ -27,6 +27,8 @@ body { font-family: Inter, system-ui, "Segoe UI", sans-serif; font-size: 14px; l
 .page { max-width: 960px; margin: 0 auto; padding: 28px 32px; }
 
 h1 { font-size: 26px; font-weight: 700; margin: 0 0 18px; }
+/* petit logo devant le titre des pages principales (ui/logo_netwiimote_64.png) */
+.logo-tete { width: 28px; height: 28px; vertical-align: -5px; margin-right: 10px; border-radius: 6px; }
 h2 { font-size: 15px; font-weight: 600; margin: 0 0 12px; }
 
 section {
