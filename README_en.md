@@ -67,6 +67,19 @@ Get-FileHash .\NetWiimote_Setup.exe -Algorithm SHA256
 Friends update in one click when the host has a newer version; settings and the previous version are kept.
 *Coming soon:* **signed updates** (the launcher checks the author's signature before installing).
 
+## Uninstall
+**Windows Settings → Apps → Installed apps → NetWiimote → Uninstall.** If NetWiimote is still open, the uninstaller
+offers to close it. It removes `%LOCALAPPDATA%\NetWiimote` (launcher, embedded Python, Cemu NetWiimote, sc2dsu,
+ffmpeg, MediaMTX), the desktop and Start menu shortcuts, the Windows startup entry, the Discord invite link, the PATH
+entries, NetWiimote's firewall rules (Windows asks for permission: answer Yes) and the update temp files. At the end
+it asks « Supprimer aussi mes réglages NetWiimote (profil, journaux, configuration) ? » (also delete my settings?):
+**No** (default) keeps the `config` folder; **Yes** deletes it and the 4 controller profiles « NetWiimote pont 0..3 »
+added to Cemu (those 4 files only). **Never touched:** your Cemu data (`%APPDATA%\Cemu`: keys, games, saves, your
+own controller profiles) and the `controllerProfiles_sauvegarde_NetWiimote_<date>` backup folders.
+**Check that nothing is left:** download `installateur/ce_qui_reste.ps1` from this repository and run
+`powershell -NoProfile -ExecutionPolicy Bypass -File ce_qui_reste.ps1`. It changes nothing and prints « propre »
+(clean) or the list of what is left.
+
 ## Discord invites (beta)
 Off by default. Host: tick **"Invitations Discord (bêta)"**; friend: tick **"Accepter les invitations Discord (bêta)"**
 (Advanced tab). The Discord app must be open on both PCs. To invite: open the chat with your friend, click **+** then

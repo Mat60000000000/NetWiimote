@@ -154,6 +154,38 @@ poser, et le lanceur vérifiera ce cachet avant d'installer.
 
 ---
 
+## Désinstaller
+
+**Paramètres Windows → Applications → Applications installées → NetWiimote → Désinstaller.**
+Si NetWiimote est encore ouvert, le désinstalleur propose de le fermer (lanceur, Cemu NetWiimote, diffusion, ponts
+des Wiimotes, sc2dsu).
+
+Ce qui est retiré :
+- le dossier `%LOCALAPPDATA%\NetWiimote` : lanceur, Python embarqué, Cemu NetWiimote, sc2dsu, ffmpeg, MediaMTX ;
+- les raccourcis du bureau et du menu Démarrer ;
+- le lancement au démarrage de Windows, le lien des invitations Discord, les dossiers ajoutés au PATH ;
+- les règles du pare-feu de NetWiimote (Windows demande une autorisation : réponds Oui) ;
+- les fichiers temporaires des mises à jour.
+
+À la fin, une question : **« Supprimer aussi mes réglages NetWiimote (profil, journaux, configuration) ? »**
+- **Non** (par défaut) : le dossier `config` est gardé pour une prochaine installation ;
+- **Oui** : il est supprimé, ainsi que les 4 profils manette « NetWiimote pont 0 » à « NetWiimote pont 3 » ajoutés
+  dans Cemu (ces 4 fichiers seulement).
+
+Ce qui n'est **jamais** touché : tes données de Cemu (`%APPDATA%\Cemu` : clés, jeux, sauvegardes, tes propres
+profils de manette), ni les dossiers `controllerProfiles_sauvegarde_NetWiimote_<date>` (copies de tes profils faites
+par NetWiimote au premier lancement : supprime-les toi-même si tu n'en veux plus).
+
+**Vérifier qu'il ne reste rien** : télécharge `installateur/ce_qui_reste.ps1` depuis ce dépôt, puis dans
+PowerShell :
+```
+powershell -NoProfile -ExecutionPolicy Bypass -File ce_qui_reste.ps1
+```
+Il ne modifie rien. Il affiche **« propre »**, ou la liste de ce qui reste (dossier, raccourci, clé du registre,
+règle du pare-feu, tâche planifiée, programme encore ouvert).
+
+---
+
 ## Invitations Discord (bêta)
 
 Tu peux inviter un ami depuis Discord au lieu de lui donner l'adresse et le code. C'est désactivé par défaut :
