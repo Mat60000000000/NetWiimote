@@ -4,7 +4,9 @@ let joined = false;
 let filled = false;          // champs remplis une fois depuis config\ami.json
 let lastFound = "";
 let lastBridges = "";
-const chosen = {};           // interface -> coche ou non (choix de l'utilisateur)
+const chosen = {};           // interface -> coche ou non : SEULEMENT si l'ami a clique sur la case
+let betaOn = false;          // bêta : le pont vient de l'hôte (champ « Premier numéro de pont » grisé)
+let lastNotes = "";
 
 function $(id) { return document.getElementById(id); }
 const LEVEL = { ok: "green", wait: "yellow", error: "yellow", off: "gray" };
@@ -16,6 +18,10 @@ function el(tag, text, cls) {
   return e;
 }
 function ifaceKey(i) { return i === null || i === undefined ? "none" : String(i); }
+// cochée : le choix de l'ami s'il a cliqué sur la case, sinon « prête » (une Wiimote endormie à la première recherche
+// puis réveillée se coche toute seule ; avant, elle restait décochée et n'était jamais envoyée)
+function isChecked(w) { const k = ifaceKey(w.interface); return k in chosen ? chosen[k] : !!w.responding; }
+function ifaceName(i) { return i === null || i === undefined ? "Bluetooth" : "interface " + i; }
 
 function showReply(r) {
   const p = $("last-reply");
@@ -35,7 +41,10 @@ function fields() {
 }
 
 function selectedWiimotes(found) {
-  return found.filter(w => chosen[ifaceKey(w.interface)]).map(w => w.interface);
+  return found.filter(isChecked).map(w => w.interface);
+}
+function refusedWiimotes(found) {      // décochées par l'ami lui-même : seules celles-là sont écartées
+  return found.filter(w => chosen[ifaceKey(w.interface)] === false).map(w => w.interface);
 }
 
 let foundList = [];
@@ -45,7 +54,7 @@ function renderFound(search) {
   // pendant la session, pas d'orange : la recherche est automatique et le message dit ou on en est
   $("search-text").className = "small" + (!joined && !search.busy && search.done && !search.wiimotes.some(w => w.responding) ? " error" : "");
   $("search-btn").disabled = search.busy;
-  const key = JSON.stringify(search.wiimotes) + joined + $("first-slot").value;
+  const key = JSON.stringify(search.wiimotes) + joined + $("first-slot").value + betaOn;
   if (key === lastFound) return;
   lastFound = key;
   foundList = search.wiimotes;
@@ -56,20 +65,64 @@ function renderFound(search) {
   let n = 0;
   for (const w of search.wiimotes) {
     const k = ifaceKey(w.interface);
-    if (!(k in chosen)) chosen[k] = w.responding;
     const line = el("p", undefined, "wiimote-line");
-    const cb = el("input"); cb.type = "checkbox"; cb.checked = chosen[k];
+    const cb = el("input"); cb.type = "checkbox"; cb.checked = isChecked(w);
     cb.addEventListener("change", () => { chosen[k] = cb.checked; lastFound = ""; renderFound(search); });
     line.appendChild(cb);
     line.appendChild(document.createTextNode(" "));
     line.appendChild(el("span", undefined, "dot " + (w.responding ? "green" : "gray")));
     const where = w.interface === null ? "Wiimote Bluetooth (sans numéro d'interface)" : "Interface " + w.interface;
     let text = " " + where + " — " + w.product + (w.responding ? " — prête" : " — ne répond pas (rien de connecté ici ?)");
-    if (chosen[k]) { text += "  →  pont " + (first + n); n++; }
+    if (isChecked(w)) { text += betaOn ? "  →  pont proposé par l'hôte" : "  →  pont " + (first + n); n++; }
+    else if (w.responding) text += "  —  décochée : ne sera pas envoyée";
     line.appendChild(document.createTextNode(text));
     if (!w.responding) line.classList.add("free");
     box.appendChild(line);
   }
+  // avant Rejoindre : message orange tant qu'une Wiimote prête n'est pas envoyée
+  const ready = search.wiimotes.filter(w => w.responding);
+  const off = ready.filter(w => !isChecked(w));
+  let t = "";
+  if (off.length) t = "Wiimote prête mais décochée (" + off.map(w => ifaceName(w.interface)).join(", ") +
+    ") : elle ne sera pas envoyée. Coche-la pour jouer avec.";
+  else if (ready.length) t = "Wiimote prête, pas encore envoyée : clique sur Rejoindre.";
+  const note = $("found-note");
+  note.textContent = t;
+  note.classList.toggle("hidden", !t);
+  lastNotes = "";
+}
+
+// bêta : pont proposé par l'hôte (ou message orange s'il n'a rien proposé) ; pendant la session : Wiimote prête mais
+// décochée avant Rejoindre -> message orange persistant + bouton « Envoyer cette Wiimote »
+function renderNotes(st) {
+  const s = $("slot-text");
+  const si = st.slot_info;
+  let t = "", cls = "small";
+  if (betaOn && si) {
+    if (si.offer && si.offer.length) { t = "Place proposée par l'hôte : pont " + si.offer.join(", ") + "."; cls = "small ok"; }
+    else if (si.offer === null && (si.fallback || []).length) {
+      t = "L'hôte n'a pas proposé de place : pont " + si.fallback.join(", ") + " utilisé ; s'il ne marche pas, mets 0 " +
+        "dans « Premier numéro de pont » (Quitter, puis Rejoindre).";
+      cls = "small error";
+    }
+  }
+  s.textContent = t;
+  s.className = cls + (t ? "" : " hidden");
+  if (!joined) return;
+  const ex = st.excluded_found || [];
+  const key = JSON.stringify(ex);
+  if (key === lastNotes) return;
+  lastNotes = key;
+  const note = $("found-note");
+  note.textContent = "";
+  for (const i of ex) {
+    note.appendChild(el("span", "Wiimote prête (" + ifaceName(i) + "), mais tu l'avais décochée avant Rejoindre : " +
+      "elle n'est pas envoyée. "));
+    const b = el("button", "Envoyer cette Wiimote");
+    b.addEventListener("click", () => order(api.friend_include_wiimote(i)));
+    note.appendChild(b);
+  }
+  note.classList.toggle("hidden", !ex.length);
 }
 
 function renderBridges(bridges) {
@@ -201,6 +254,7 @@ async function drawTest(all, key) {
 
 function render(st) {
   joined = st.joined;
+  betaOn = !!st.beta;
   if (!filled) {
     filled = true;
     $("host").value = st.settings.host || "";
@@ -228,6 +282,11 @@ function render(st) {
   $("phase-text").textContent = phase + (st.progress ? " — " + st.progress : "");
   $("phase-text").className = st.refused || st.host_lost || rm ? "error" : "muted";
   for (const id of ["host", "pseudo", "code", "first-slot", "use-steam"]) $(id).disabled = st.phase !== "idle";
+  // bêta : le pont vient de l'hôte ; le champ ne resert que si l'hôte n'a rien proposé (message orange)
+  const fb = !!(st.slot_info && st.slot_info.offer === null && (st.slot_info.fallback || []).length);
+  if (betaOn && !fb) $("first-slot").disabled = true;
+  $("first-slot").title = betaOn && !fb ? "Bêta : c'est l'hôte qui propose le pont" : "";
+  renderNotes(st);
   // code refuse pendant la session : seul le code se change, sans Quitter (manette et Wiimote repartent seules)
   if (st.refused) $("code").disabled = false;
   $("code-btn").classList.toggle("hidden", !st.refused);
@@ -340,7 +399,7 @@ window.addEventListener("pywebviewready", () => {
   $("join-btn").addEventListener("click", () => {
     if (joined) { order(api.friend_leave()); return; }
     const f = fields();
-    order(api.friend_join(f.host, f.pseudo, isNaN(f.first) ? -1 : f.first, f.steam, selectedWiimotes(foundList), f.code));
+    order(api.friend_join(f.host, f.pseudo, isNaN(f.first) ? -1 : f.first, f.steam, selectedWiimotes(foundList), f.code, refusedWiimotes(foundList)));
   });
   $("search-btn").addEventListener("click", () => order(api.friend_search()));
   $("auto-search").addEventListener("change", ev => order(api.friend_auto_search(ev.target.checked)));

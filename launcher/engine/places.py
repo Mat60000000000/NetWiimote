@@ -11,6 +11,8 @@ Ce module ne parle jamais a Cemu : il lit seulement l'etat deja releve (view_fn)
 import threading
 import time
 
+from . import journaux
+
 KEEP = 20.0          # un pont annonce ou propose reste pris 20 s apres le dernier signe de son ami (micro-coupure)
 MAX_NEED = 4
 
@@ -29,6 +31,7 @@ class SlotOffers:
         self._held = {}              # pont -> {"ip", "t", "offered"} (offered : propose, pas encore annonce par l'ami)
         self._released = {}          # beta « Liberer » : pont -> ip ; tant que cet ami l'annonce encore, il ne le garde plus
         self.offers = 0              # numeros proposes (banc)
+        self._shared_logged = None   # derniere situation « deux places sur le meme pont » ecrite dans le journal
 
     def enabled(self):
         try:
@@ -89,8 +92,29 @@ class SlotOffers:
             for s in out:
                 self._held[s] = {"ip": ip, "t": now, "offered": True}
             self.offers += len([s for s in out if s not in mine])
-        return [{"slot": s, "place": p, "label": place_label(p)}
-                for s in out for p, s2 in (v.get("places") or []) if s2 == s]
+        # une seule proposition par pont : si deux places de Cemu partagent un pont (deux manettes reglees sur le meme
+        # numero), la premiere place seulement (14/12/2026 : le pont 0 etait propose deux fois, places 2 et 5)
+        first = {}
+        for p, s in sorted(v.get("places") or []):
+            first.setdefault(s, p)
+        self._warn_shared(v)
+        return [{"slot": s, "place": first[s], "label": place_label(first[s])} for s in out if s in first]
+
+    def _warn_shared(self, v):
+        """Journal de l'hote (beta) : une ligne quand des places de Cemu partagent un pont (a chaque changement)."""
+        by = {}
+        for p, s in sorted(v.get("places") or []):
+            by.setdefault(s, []).append(p)
+        shared = sorted((s, ps) for s, ps in by.items() if len(ps) > 1)
+        key = repr(shared)
+        if key == self._shared_logged:
+            return
+        self._shared_logged = key
+        if shared:
+            journaux.trace("places : " + " ; ".join(
+                "le pont %d sert a %d places de Cemu (%s) : propose une seule fois (%s)" % (
+                    s, len(ps), ", ".join(place_label(p) for p in ps), place_label(ps[0])) for s, ps in shared)
+                + " ; verifie les manettes dans Cemu")
 
     def release_slot(self, slot, ip=None):
         """Beta (« Liberer » une Wiimote) : le pont N n'est plus garde (garde de 20 s comprise), tout de suite ; tant que

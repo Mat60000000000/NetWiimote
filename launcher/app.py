@@ -561,8 +561,11 @@ class Api:
     def friend_search(self):
         return self._friend().search_wiimotes()
 
-    def friend_join(self, host, pseudo, first_slot, use_steam, wiimotes, code=""):
-        return self._friend().join(host, pseudo, first_slot, use_steam, wiimotes, code)
+    def friend_join(self, host, pseudo, first_slot, use_steam, wiimotes, code="", refused=None):
+        return self._friend().join(host, pseudo, first_slot, use_steam, wiimotes, code, refused)
+
+    def friend_include_wiimote(self, iface):
+        return self._friend().include_wiimote(iface)
 
     def friend_leave(self):
         return self._friend().leave()

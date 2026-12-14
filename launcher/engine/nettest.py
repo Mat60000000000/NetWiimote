@@ -24,6 +24,8 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+from .discord_invite import is_token
+
 ROLES_PORT = 26792
 UDP_PORT = 26770
 TEST = b"\x02"
@@ -204,7 +206,11 @@ def run(host, code, version_local, bridges=(), progress=lambda t: None, roles_po
         code_http, data = http_get("%s/test/ping?%s" % (base, q))
         if code_http == 200:
             test_ok, host_info = True, data
-            out.append(line("ok", "Hote", "lanceur de l'hote joint, code de session accepte"))
+            out.append(line("ok", "Hote", "lanceur de l'hote joint, " + ("connecte par invitation Discord"
+                                                                       if is_token(code) else "code de session accepte")))
+        elif code_http == 403 and is_token(code):
+            out.append(line("info", "Invitation", "connecte par invitation Discord : l'hote ne reconnait plus cette "
+                            "invitation pour le test", "si la partie ne marche pas, demande le code de session a l'hote"))
         elif code_http == 403:
             out.append(line("error", "Code de session", "l'hote refuse le code de session",
                             "demande le code actuel a l'hote (il change a chaque « Nouveau code »)"))

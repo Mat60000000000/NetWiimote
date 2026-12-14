@@ -106,6 +106,16 @@ def clean_host(text):
     return h
 
 
+def _iface_name(i):
+    return "Wiimote Bluetooth" if i is None else "interface %s" % i
+
+
+def _ifaces(lst):
+    """Journal : [0, 1] -> « interface 0, interface 1 » ; vide -> « aucune »."""
+    lst = list(lst or [])
+    return ", ".join(_iface_name(i) for i in lst) if lst else "aucune"
+
+
 # ---------------------------------------------------------------- processus surveilles
 class Proc:
     """Processus enfant ; sa sortie est lue ligne par ligne et passee a on_line."""
@@ -438,6 +448,9 @@ class Friend:
         self.exit_app = None                            # donne par app.py : ferme le lanceur (apres une mise a jour)
         self._nettest = {"busy": False, "progress": None, "result": None}      # bouton « Tester ma connexion »
         self._excluded = set()                          # Wiimotes decochees avant Rejoindre : jamais de pont auto
+        self._excluded_found = []                       # ... mais pretes pendant la session : message + « Envoyer »
+        self._slot_info = None                          # beta : derniere demande de place (need, offer, fallback)
+        self._search_traced = None                      # derniere ligne « recherche » du journal (pas de doublon)
         # beta « Liberer » (bouton de l'hote) : pont -> {"slot", "interface", "label", "time"} ; interfaces laissees par la
         # recherche auto ; jetons « la prochaine Wiimote trouvee est laissee » (fin, monotonic). Remis a zero : Quitter / Rejoindre
         self._released = {}
@@ -473,6 +486,7 @@ class Friend:
 
     # ---- ordres ----
     def get_state(self):
+        beta = self._beta_on()
         with self._lock:
             agent, bridges, steam = self._agent, list(self._bridges), self._steam
             state = {
@@ -484,6 +498,9 @@ class Friend:
                 "search": {"busy": self._search["busy"], "done": self._search["done"],
                            "message": self._search["message"], "wiimotes": list(self._search["wiimotes"])},
                 "last_reply": self._last_reply,
+                "beta": beta,
+                "slot_info": dict(self._slot_info) if self._slot_info else None,   # beta : place proposee ou non
+                "excluded_found": list(self._excluded_found),
             }
             pads, sc2_up = self._pads, self._sc2dsu_up
             bridge_errors = list(self._bridge_errors)
@@ -849,6 +866,10 @@ class Friend:
             return self._reply({"ok": False, "message": "adresse de l'hote invalide : tape par exemple 192.168.1.20"})
         code = "".join(ch for ch in str(code or "") if ch.isdigit())
         with self._lock:
+            invite = self._invite if self._phase in ("joining", "running") else None
+        if invite:
+            code = invite          # entre par invitation Discord : le jeton (lie a ce PC), pas un ancien code tape
+        with self._lock:
             if self._nettest["busy"]:
                 return self._reply({"ok": True, "message": "test deja en cours"})
             self._nettest = {"busy": True, "progress": "demarrage du test...", "result": None}
@@ -1105,7 +1126,7 @@ class Friend:
             if self._cancel.wait(AUTO_LISTEN_GAP if searched else (AUTO_SEARCH_SLOW if slow else AUTO_SEARCH_FAST)):
                 return
 
-    def join(self, host, pseudo="", first_slot=2, use_steam=True, wiimotes=(), code=""):
+    def join(self, host, pseudo="", first_slot=2, use_steam=True, wiimotes=(), code="", refused=None):
         with self._lock:
             if self._phase != "idle":
                 return self._reply({"ok": False, "message": "deja connecte (ou arret en cours) : clique d'abord sur Quitter"})
@@ -1152,9 +1173,19 @@ class Friend:
                 self.profile_sync = ProfileSync(self.profile_store, h, ROLES_PORT,
                                                 lambda: (self._settings.get("pseudo", ""), self._session_code()),
                                                 self._beta_on)
-            # Wiimotes trouvees mais decochees avant Rejoindre : l'ami n'en veut pas, la recherche auto les laisse
-            self._excluded = {w["interface"] for w in self._search["wiimotes"]
-                              if w.get("responding") and w["interface"] not in wiimotes}
+            # Wiimotes refusees avant Rejoindre : la recherche auto les laisse. Page a jour (refused donne) : SEULES
+            # celles que l'ami a decochees lui-meme ; une Wiimote endormie a la recherche puis reveillee n'est plus
+            # ecartee (14/12/2026 : Wiimote de Luigi jamais envoyee pendant 8 min). Ancienne page : comme avant.
+            if refused is not None:
+                self._excluded = {i for i in refused if i is None or isinstance(i, int)}
+            else:
+                self._excluded = {w["interface"] for w in self._search["wiimotes"]
+                                  if w.get("responding") and w["interface"] not in wiimotes}
+            self._excluded_found = []
+            self._slot_info = None
+            excluded = list(self._excluded)
+        journaux.trace("ami : Rejoindre : Wiimotes envoyees %s, refusees %s, premier numero de pont %d%s" % (
+            _ifaces(wiimotes), _ifaces(excluded), first, " (beta : pont propose par l'hote)" if self._beta_on() else ""))
         threading.Thread(target=self._join_worker, args=(h, first, bool(use_steam), wiimotes), daemon=True).start()
         threading.Thread(target=self._auto_search_loop, name="WiimoteAutoSearch", daemon=True).start()
         return self._reply({"ok": True, "message": "connexion en cours..."})
@@ -1233,6 +1264,24 @@ class Friend:
             self._progress = "retire par l'hote : arret en cours..."
         self._cancel.set()
         threading.Thread(target=self._stop_all, daemon=True).start()
+
+    def include_wiimote(self, iface):
+        """Bouton « Envoyer cette Wiimote » : Wiimote decochee avant Rejoindre, prete pendant la session -> elle n'est
+        plus ecartee ; une recherche est lancee et elle recoit un pont comme les autres."""
+        try:
+            iface = None if iface is None else int(iface)
+        except (TypeError, ValueError):
+            return self._reply({"ok": False, "message": "Wiimote inconnue"})
+        with self._lock:
+            if iface not in self._excluded:
+                return self._reply({"ok": True, "message": "cette Wiimote n'etait pas ecartee"})
+            self._excluded.discard(iface)
+            self._excluded_found = [i for i in self._excluded_found if i != iface]
+            joined = self._phase in ("joining", "running")
+        journaux.trace("ami : %s : reprise par l'ami (plus ecartee)" % _iface_name(iface))
+        if joined:
+            self.search_wiimotes()
+        return self._reply({"ok": True, "message": "Wiimote reprise : elle part dans quelques secondes"})
 
     def leave(self):
         with self._lock:
@@ -1391,6 +1440,7 @@ class Friend:
                 self._click_pending = False
                 self._search_auto = False
                 self._search.update(busy=click, done=True, message="recherche des Wiimotes..." if click else msg, wiimotes=found)
+            self._trace_search(found, auto, msg)
             try:
                 self._add_found_bridges(found)      # session deja commencee : la Wiimote part tout de suite
                 if found or msg.startswith("aucune Wiimote"):
@@ -1400,6 +1450,35 @@ class Friend:
                     self._search["message"] = "%s (pont non lance : %s)" % (msg, e)
             if click:
                 threading.Thread(target=self._search_worker, daemon=True).start()   # le clic : test actif
+
+    def _trace_search(self, found, auto, msg):
+        """Journal ami (beta) : une ligne par recherche, seulement quand le resultat change (pas toutes les 3 s)."""
+        try:
+            parts = []
+            for w in found:
+                i = w.get("interface")
+                st = "tenue par un pont" if w.get("busy") else ("prete" if w.get("responding") else "ne repond pas")
+                if i in self._excluded:
+                    st += ", refusee (decochee avant Rejoindre)"
+                parts.append("%s %s" % (_iface_name(i), st))
+            line = "ami : recherche (%s) : %s" % ("auto" if auto else "bouton", "; ".join(parts) if parts else (msg or "rien vu"))
+            if line != self._search_traced:
+                self._search_traced = line
+                journaux.trace(line)
+        except Exception:
+            pass
+
+    def _note_fallback(self, slots):
+        """Beta : l'hote n'a rien propose en SLOT_WAIT s -> ponts lances au premier numero (ancienne methode) :
+        message orange sur la page et ligne de journal. Rien si aucune demande n'a ete faite (beta decochee)."""
+        if not slots:
+            return
+        with self._lock:
+            info = self._slot_info
+            if info is None or info.get("offer") is not None:
+                return
+            info["fallback"] = sorted(set((info.get("fallback") or []) + list(slots)))
+        journaux.trace("ami : sans proposition de l'hote : pont %s (premier numero de pont)" % ", ".join(str(s) for s in slots))
 
     def _joined_search_message(self):
         """Pendant la session : message vert et clair au lieu de "aucune Wiimote ne repond" (celle qui joue est tenue
@@ -1439,10 +1518,20 @@ class Friend:
             offer = self._slot_offer if self._slot_event.is_set() else None
         finally:
             self._slot_need = 0
+        now = time.strftime("%H:%M:%S")
         if offer is None:
+            if not self._cancel.is_set():
+                with self._lock:
+                    self._slot_info = {"need": n, "offer": None, "fallback": [], "time": now}
+                journaux.trace("ami : demande de place need=%d : pas de reponse de l'hote en %g s" % (n, SLOT_WAIT))
             return None
         slots = [o.get("slot") for o in offer if isinstance(o, dict)]
-        return [s for s in slots if isinstance(s, int) and 0 <= s <= 3][:n]
+        slots = list(dict.fromkeys(s for s in slots if isinstance(s, int) and 0 <= s <= 3))[:n]   # un pont une fois
+        with self._lock:
+            self._slot_info = {"need": n, "offer": list(slots), "fallback": [], "time": now}
+        journaux.trace("ami : demande de place need=%d : l'hote propose %s" % (
+            n, ("pont " + ", ".join(str(s) for s in slots)) if slots else "aucune place (partie pleine)"))
+        return slots
 
     def _full(self, iface):
         """Plus de place Wiimote chez l'hote : le pont ne demarre pas (message clair, une seule fois par Wiimote)."""
@@ -1450,6 +1539,7 @@ class Friend:
             self._bridge_errors = [e for e in self._bridge_errors if not (e.get("kind") == "full" and e.get("interface") == iface)]
             self._bridge_errors.append({"slot": None, "interface": iface, "level": "error", "kind": "full",
                                             "text": FULL_TEXT, "warning": None, "sent": 0, "recv": 0})
+        journaux.trace("ami : %s : pas de place chez l'hote (partie pleine), pont non lance" % _iface_name(iface))
 
     def _start_bridge(self, cmd, host, slot, iface):
         watch = BridgeWatch(slot, iface)
@@ -1463,6 +1553,7 @@ class Friend:
             return False
         with self._lock:
             self._bridges.append((proc, watch))
+        journaux.trace("ami : pont %d lance (%s)" % (slot, _iface_name(iface)))
         return True
 
     def _add_found_bridges(self, found):
@@ -1476,7 +1567,11 @@ class Friend:
             used_slots = {w.slot for _, w in self._bridges}
         if None in used_ifaces:
             return                     # pont "premiere Wiimote qui repond" deja lance : on ne sait pas laquelle il tient
-        new = [w["interface"] for w in found if w.get("responding") and w["interface"] not in used_ifaces]
+        # une interface une seule fois (Windows peut la donner deux fois : jamais deux ponts sur la meme Wiimote)
+        new = list(dict.fromkeys(w["interface"] for w in found
+                                 if w.get("responding") and w["interface"] not in used_ifaces))
+        with self._lock:
+            self._excluded_found = [i for i in new if i in self._excluded]   # message orange + « Envoyer »
         new = [i for i in new if i not in self._excluded]   # decochee avant Rejoindre : l'ami n'en veut pas
         new = self._skip_released(new)                      # beta : liberee par l'hote, jusqu'a « Relancer ma Wiimote »
         if None in new and (used_ifaces or len(new) > 1):
@@ -1518,6 +1613,7 @@ class Friend:
                     self._full(iface)
             return
         slot = first
+        fallback = []
         for iface in new:
             while slot in used_slots:
                 slot += 1
@@ -1529,6 +1625,8 @@ class Friend:
                 break
             if self._start_bridge(cmd, host, slot, iface):
                 used_slots.add(slot)
+                fallback.append(slot)
+        self._note_fallback(fallback)
 
     def _restart_dead_bridges(self):
         """Pont arrete (plantage, Python ferme...) : relance au meme numero, BRIDGE_RESTART s apres l'arret.
@@ -1608,7 +1706,8 @@ class Friend:
             if self._cancel.is_set():
                 break
             if offered is None:
-                self._start_bridge(cmd, host, first + k, iface)           # comme avant
+                if self._start_bridge(cmd, host, first + k, iface):        # comme avant
+                    self._note_fallback([first + k])
             elif k < len(offered):
                 self._start_bridge(cmd, host, offered[k], iface)          # numero propose par l'hote
             else:

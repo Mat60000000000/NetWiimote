@@ -114,6 +114,17 @@ class _Tee:
         return False
 
 
+def trace(texte):
+    """Beta : une ligne dans config\\journaux\\lanceur.txt, seulement si installer_lanceur() a tourne (beta cochee au
+    demarrage du lanceur). Sinon rien. N'echoue jamais."""
+    try:
+        tee = sys.stderr
+        if isinstance(tee, _Tee):
+            tee._j.write(str(texte))
+    except Exception:
+        pass
+
+
 def installer_lanceur(config_dir):
     """Appele au demarrage du lanceur : lanceur.txt (ancien -> lanceur_precedent.txt), sys.stderr et sys.stdout
     recopies dedans, plantages Python non rattrapes (fil principal et autres fils) ecrits avec la trace complete.
