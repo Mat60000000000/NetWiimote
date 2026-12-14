@@ -26,6 +26,17 @@ each with their own Wiimote on their own PC: to the game, every Wiimote is in th
 
 ## Install
 One installer for everyone: `NetWiimote_Setup.exe` (from **Releases**). Choose your role on first launch.
+
+**Windows shows a blue SmartScreen screen.** This is expected: the installer is not signed with a (paid)
+code-signing certificate, so Windows shows **Unknown publisher**. NetWiimote's code is public and the installer is
+rebuilt from this repository. Click **More info** (« Informations complémentaires »), then **Run anyway**
+(« Exécuter quand même »). Before running it, compare the downloaded file's **SHA-256** with the one on the
+**Release** page (command below); if it differs, do not run it. A browser may rename a second download
+`NetWiimote_Setup (1).exe`: it is the same installer.
+
+![SmartScreen: « Windows a protégé votre ordinateur » with the « Informations complémentaires » link](docs/smartscreen_1.png)
+![SmartScreen after the click: « Éditeur inconnu », « Exécuter quand même » and « Ne pas exécuter »](docs/smartscreen_2.png)
+
 - **Host:** choose « Je suis l'hôte » and follow the guide. If Windows asks to allow NetWiimote through the
   **firewall**, accept (or use « Configurer le pare-feu », tab « Avancé »). **Once, by hand in Cemu** (the launcher
   does not do it): click « Installer les profils manette NetWiimote » (tab « Avancé »), then in Cemu, Options >

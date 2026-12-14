@@ -66,6 +66,21 @@ et une page **« Mon matériel »** où tu coches ce que tu as ; le lanceur te d
 Il n'y a **qu'un seul installateur** pour l'hôte et pour les amis : `NetWiimote_Setup.exe`.
 Tu choisis ton rôle au premier lancement.
 
+### Windows affiche un écran bleu SmartScreen
+Au lancement du setup, Windows peut afficher « Windows a protégé votre ordinateur ». C'est normal : l'installateur
+n'est pas signé avec un certificat de signature de code (payant), donc Windows indique **« Éditeur inconnu »**.
+Le code de NetWiimote est public et l'installateur est reconstruit à partir de ce dépôt.
+1. Clique sur **« Informations complémentaires »**.
+2. Puis sur **« Exécuter quand même »**.
+
+![SmartScreen : « Windows a protégé votre ordinateur », lien « Informations complémentaires »](docs/smartscreen_1.png)
+![SmartScreen après le clic : « Éditeur inconnu », boutons « Exécuter quand même » et « Ne pas exécuter »](docs/smartscreen_2.png)
+
+Avant de lancer le fichier, compare son **SHA-256** avec celui indiqué sur la page de la **Release** (commande plus
+bas, partie « Windows ou l'antivirus affiche un avertissement »). S'il est différent, ne lance pas le fichier.
+Si ton navigateur a renommé le fichier (par exemple `NetWiimote_Setup (1).exe` après un deuxième téléchargement),
+c'est le même installateur.
+
 ### Si tu es l'hôte
 1. Télécharge `NetWiimote_Setup.exe` depuis la page **Releases**, puis lance-le.
 2. Le setup propose d'ajouter des outils facultatifs (pour la Steam Controller et pour la diffusion d'image).
@@ -116,7 +131,7 @@ NetWiimote est un **nouveau programme, sans signature payante de Microsoft**. Wi
   le bouton peut s'appeler **« Course »**. C'est le même bouton.
 - **Antivirus** : certains peuvent signaler à tort un nouveau programme non signé.
 
-[capture : fenêtre SmartScreen]
+Les deux écrans sont montrés plus haut, dans « Windows affiche un écran bleu SmartScreen ».
 
 **Pour vérifier que ton fichier est bien l'original** : la page de la Release indique son **SHA-256**
 (une sorte d'empreinte digitale du fichier). Dans le dossier du fichier, tape dans PowerShell :
