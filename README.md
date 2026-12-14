@@ -120,6 +120,31 @@ c'est le même installateur.
 
 ---
 
+## Jouer à distance : relier les PC avec un VPN
+
+NetWiimote n'a **aucun serveur** : les PC de l'hôte et des amis se parlent directement. Ils doivent donc être sur
+le **même réseau privé** :
+- **dans la même maison** (même box, même Wi-Fi) : rien de plus à faire ;
+- **à distance** : un **VPN** gratuit relie les PC comme s'ils étaient dans la même maison. NetWiimote fonctionne
+  avec **Tailscale** (le plus simple pour débuter), **WireGuard** et **ZeroTier**. Tailscale est reconnu tout seul ;
+  pour WireGuard et ZeroTier, le réseau du VPN doit utiliser des adresses privées (qui commencent par **10.**,
+  **172.16.** à **172.31.**, ou **192.168.**).
+
+1. Installe **le même VPN** sur le PC de l'hôte et sur celui de chaque ami.
+2. Mets tous les PC dans **le même réseau virtuel**. Tailscale : chacun se connecte avec son compte, puis l'hôte
+   invite ses amis dans son réseau Tailscale (ou partage son PC avec eux). ZeroTier : chacun rejoint le même
+   identifiant de réseau, puis l'hôte accepte chaque PC dans la page du réseau ; choisis une plage d'adresses en
+   10., 172. ou 192.168. de taille /24 ou /16 (pas plus large). WireGuard : un fichier de configuration par PC ; le PC qui reçoit les
+   connexions doit être joignable depuis Internet.
+3. Connecte le VPN **avant** d'ouvrir NetWiimote, puis relève **l'adresse VPN du PC de l'hôte** (affichée par le
+   VPN ; avec Tailscale, elle commence par **100.** ; ce n'est pas l'adresse de la box).
+4. Chaque ami tape cette adresse dans **« Adresse de l'hôte »**, avec le **code de session** donné par l'hôte.
+5. Si un ami n'arrive pas à se connecter : côté hôte, onglet **Avancé**, clique sur **« Configurer le pare-feu »**
+   (VPN connecté), puis l'ami réessaie.
+
+> Les VPN sont des **outils tiers** : ils ont leurs propres conditions d'utilisation, et NetWiimote ne les contrôle
+> pas. Le délai (latence) dépend de la connexion Internet de chacun et de la distance entre les PC.
+
 ## Windows ou l'antivirus affiche un avertissement : c'est normal
 
 NetWiimote est un **nouveau programme, sans signature payante de Microsoft**. Windows le montre donc comme

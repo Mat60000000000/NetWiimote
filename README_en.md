@@ -54,6 +54,31 @@ rebuilt from this repository. Click **More info** (« Informations complémentai
 
 ![Friend test « Tester ma connexion et mon PC » (demo data)](docs/captures/test_ami.png)
 
+## Play remotely: link the PCs with a VPN
+
+NetWiimote has **no server**: the host's and friends' PCs talk to each other directly. So they must be on the
+**same private network**:
+- **in the same home** (same router, same Wi-Fi): nothing else to do;
+- **remotely**: a free **VPN** links the PCs as if they were in the same home. NetWiimote works with **Tailscale**
+  (the easiest for beginners), **WireGuard** and **ZeroTier**. Tailscale is recognized on its own; for WireGuard and
+  ZeroTier, the VPN network must use private addresses (starting with **10.**, **172.16.** to **172.31.**, or
+  **192.168.**).
+
+1. Install **the same VPN** on the host's PC and on each friend's PC.
+2. Put all PCs in **the same virtual network**. Tailscale: everyone signs in with their account, then the host
+   invites friends to their Tailscale network (or shares their PC with them). ZeroTier: everyone joins the same
+   network ID, then the host accepts each PC on the network's page; pick an address range in 10., 172. or
+   192.168. of size /24 or /16 (not wider). WireGuard: one configuration file per PC; the PC that receives the connections must be
+   reachable from the Internet.
+3. Connect the VPN **before** opening NetWiimote, then note **the host PC's VPN address** (shown by the VPN; with
+   Tailscale it starts with **100.**; it is not your router's address).
+4. Each friend types that address in « Adresse de l'hôte » (host address), with the **session code** from the host.
+5. If a friend cannot connect: on the host, tab « Avancé », click « Configurer le pare-feu » (VPN connected), then
+   the friend tries again.
+
+> VPNs are **third-party tools**: they have their own terms of use, and NetWiimote does not control them. The
+> delay (latency) depends on everyone's Internet connection and on the distance between the PCs.
+
 ## Windows or antivirus warning
 NetWiimote is new and not code-signed. On **SmartScreen**, click **More info**, then **Run anyway** (when the PC is
 offline, the French button may be oddly translated as « Course »). Some antivirus programs may wrongly flag a new

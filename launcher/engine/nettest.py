@@ -83,6 +83,31 @@ def wireguard_addresses():
     return {x.strip() for x in (r.stdout or "").split() if x.strip()}
 
 
+TAILNET = ipaddress.ip_network("100.64.0.0/10")
+
+
+def tailscale_addresses():
+    """15/12 : adresses IPv4 des cartes Tailscale de ce PC ; None si illisible (seulement les adresses)."""
+    if os.name != "nt":
+        return None
+    ps = ("Get-NetAdapter -IncludeHidden -ErrorAction SilentlyContinue | Where-Object { $_.InterfaceDescription -like "
+          "'*Tailscale*' -or $_.Name -like '*Tailscale*' } | ForEach-Object { Get-NetIPAddress -InterfaceIndex $_.ifIndex "
+          "-AddressFamily IPv4 -ErrorAction SilentlyContinue } | ForEach-Object { $_.IPAddress }")
+    try:
+        r = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", ps], capture_output=True,
+                           text=True, creationflags=NO_WINDOW, timeout=15)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return {x.strip() for x in (r.stdout or "").split() if x.strip()}
+
+
+def _in_tailnet(ip):
+    try:
+        return ipaddress.ip_address(str(ip)) in TAILNET
+    except ValueError:
+        return False
+
+
 def http_get(url, timeout=3.0):
     """(code HTTP, donnees JSON ou {}) ; (None, message) si pas de reponse."""
     try:
@@ -176,12 +201,21 @@ def run(host, code, version_local, bridges=(), progress=lambda t: None, roles_po
     except ValueError:
         host_ip = None
     same_lan = bool(local and host_ip and ipaddress.ip_network(local + "/24", strict=False) == ipaddress.ip_network(str(host_ip) + "/24", strict=False))
+    # 15/12 : Tailscale (100.64.0.0/10) : seulement si la carte qui parle a l'hote est bien celle de Tailscale
+    ts_ips = tailscale_addresses() if host and (_in_tailnet(local) or _in_tailnet(host_ip)) else None
+    via_ts = bool(local and ts_ips and local in ts_ips)
     if not host:
         out.append(line("info", "Hote", "pas d'adresse d'hote : la connexion a l'hote n'est pas testee (le reste l'est)",
                         "tape l'adresse de l'hote (par exemple 192.168.1.20, donnee par l'hote) et son code, puis refais "
                         "le test pour verifier aussi la connexion"))
     elif local and local in (wg_ips or ()):
         out.append(line("ok", "WireGuard", "le trafic vers l'hote passe par WireGuard (adresse de ce PC : %s)" % local))
+    elif via_ts:
+        out.append(line("ok", "Tailscale", "le trafic vers l'hote passe par Tailscale (adresse de ce PC : %s)" % local))
+    elif host_ip is not None and _in_tailnet(host_ip):
+        out.append(line("error", "Tailscale", "l'adresse de l'hote est une adresse Tailscale, mais ce PC n'y va pas par "
+                        "Tailscale (adresse de ce PC : %s)" % (local or "?"),
+                        "installe Tailscale sur ce PC, connecte-le au meme reseau (tailnet) que l'hote, puis refais le test"))
     elif same_lan:
         out.append(line("ok", "Reseau", "meme reseau local que l'hote (adresse de ce PC : %s) : pas besoin de WireGuard" % local))
     elif wg_up:

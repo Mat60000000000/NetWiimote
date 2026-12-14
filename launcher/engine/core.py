@@ -72,7 +72,7 @@ class Engine:
         self._firewall = Firewall(config_dir)       # lu tout de suite (registre), modifie seulement sur ordre
         self._access = SessionAccess(config_dir)   # code de session : seuls les amis qui l'ont tape sont admis
         self._stream = StreamManager(self._emu, config_dir, auth_url="http://127.0.0.1:%d/mtx-auth" % ROLES_PORT,
-                                     networks=self._firewall.allowed_networks)   # 5d-bis : reseaux calcules
+                                     networks=self._firewall.stream_networks)   # 5d-bis ; 15/12 : + Tailscale si carte
         self._names = pl.NameStore(os.path.join(config_dir, "players.json"))
         self._owned_names = pl.OwnedNames(os.path.join(config_dir, "noms_beta.json"))   # beta : nom par ami
         self._relay = None
@@ -89,6 +89,7 @@ class Engine:
         self._sig = {"checked": 0.0, "key": None, "state": None}   # 5c : signature de CE lanceur (ligne discrete)
         self._roles = RolesServer(self.roles_answer, access=self._access,      # canal des roles (code de session verifie)
                                   networks=self._firewall.allowed_networks,   # 5d-bis : reseaux calcules, jamais en dur
+                                  tailnet=self._firewall.tailscale_ips,       # 15/12 : Tailscale, par sa carte seulement
                                   update=self._update_pack, udp_count=self._udp_test_count,
                                   stream_busy=self._stream.watching)
         self._releases = {}                        # beta « Liberer » une Wiimote : pont -> suivi

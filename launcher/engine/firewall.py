@@ -14,6 +14,11 @@ prives des regles NetWiimote deja en place sont repris dans « en plus » (resul
 Jamais « n'importe quelle adresse » : seulement 10/8, 172.16/12, 192.168/16, jamais plus large que /16 ; aucun
 reseau -> on refuse de configurer. Ces memes reseaux servent au canal des roles (amis acceptes) et a MediaMTX
 (allowed_networks). Calcules beta cochee OU decochee ; la beta ne fait qu'AFFICHER la liste et le champ « Reseaux en
+plus ». 15/12/2026 : Tailscale (100.64.0.0/10, plage « CGNAT » aussi utilisee par des operateurs et des partages de
+connexion) accepte SEULEMENT par une carte Tailscale (nom ou description contenant « Tailscale ») : regles de pare-feu A
+PART, limitees a cette carte (-InterfaceAlias), jamais dans « all » (regles valables sur toutes les cartes) ; canal des
+roles : un ami en 100.64.0.0/10 n'est accepte que s'il arrive sur l'adresse Tailscale de ce PC. Une adresse 100.x sur
+une autre carte reste refusee ; « Reseaux en
 plus ». Pour un hote existant (PC1) : memes reseaux qu'avant (reseau local detecte + ceux des regles deja en place)."""
 import ipaddress
 import json
@@ -92,11 +97,18 @@ def _remote_set(remote):
     return {x.strip() for x in (remote or "").split(",") if x.strip()}
 
 
-def rule_status(rules, expected=None):
+def rule_status(rules, expected=None, tailscale=False):
     """Etat de chaque regle du lanceur d'apres le scan : [{label, protocol, port, use, level, text}].
-    expected : liste des reseaux attendus (calcules) ; None ou vide = rien d'attendu -> « a mettre a jour »."""
+    expected : liste des reseaux attendus (calcules) ; None ou vide = rien d'attendu -> « a mettre a jour ».
+    tailscale : une carte Tailscale est la -> les regles « (Tailscale) » (100.64.0.0/10, cette carte) sont attendues
+    aussi ; seulement Tailscale (aucun reseau prive) : seules elles sont attendues."""
     out = []
-    for name, proto, port, use in RULES:
+    wanted = []
+    if expected or not tailscale:
+        wanted += [(name, proto, port, use, expected or []) for name, proto, port, use in RULES]
+    if tailscale:
+        wanted += [(name + TS_SUFFIX, proto, port, use + " (Tailscale)", [str(TAILNET)]) for name, proto, port, use in RULES]
+    for name, proto, port, use, nets in wanted:
         mine = [r for r in rules if r.get("group") == GROUP and r.get("name") == name]
         e = {"label": name, "protocol": proto, "port": port, "use": use}
         if not mine:
@@ -105,7 +117,7 @@ def rule_status(rules, expected=None):
             r = mine[0]
             ok = (r.get("enabled") == "True" and r.get("action") == "Allow" and r.get("protocol") == proto
                   and r.get("ports") == str(port)
-                  and same_networks(r.get("remote"), expected or []))
+                  and same_networks(r.get("remote"), nets))
             e.update(level="ok" if ok else "error", text="ok" if ok else "a mettre a jour")
         out.append(e)
     return out
@@ -115,6 +127,8 @@ def rule_status(rules, expected=None):
 NETS_FILE = "pare-feu_reseaux.json"
 NETS_DEFAULTS = {"extra": [], "seeded": False, "wireguard_seen": []}
 PRIVATE = [ipaddress.ip_network(n) for n in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")]
+TAILNET = ipaddress.ip_network("100.64.0.0/10")   # Tailscale : seulement sur une carte Tailscale (voir en haut)
+TS_SUFFIX = " (Tailscale)"                        # regles a part, limitees a la carte Tailscale
 WIDEST = 16                 # jamais plus large qu'un /16
 WG_PREFIX = 24              # adresse WireGuard en /32 : on autorise son /24
 MAX_EXTRA = 8
@@ -134,6 +148,11 @@ def private_net(text, min_prefix=WIDEST):
     return net
 
 
+def is_tailscale(adapter):
+    """Carte Tailscale : « Tailscale » dans son nom ou sa description."""
+    return "tailscale" in ((adapter.get("alias") or "") + " " + (adapter.get("desc") or "")).lower()
+
+
 def detect_adapters(timeout=20):
     """Adresses IPv4 des cartes de ce PC (sans droits admin) : [{"ip", "prefix", "alias", "desc"}]."""
     script = ("$r = @(); Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue | ForEach-Object { "
@@ -146,13 +165,24 @@ def detect_adapters(timeout=20):
 
 
 def compute_networks(adapters, extra=(), wireguard_seen=()):
-    """{"lan": [(reseau, carte)], "wireguard": [(reseau, carte)], "extra": [reseau], "all": [reseau texte]}."""
-    lan, wg = [], []
+    """{"lan": [(reseau, carte)], "wireguard": [(reseau, carte)], "extra": [reseau], "all": [reseau texte],
+    "tailscale": [(100.64.0.0/10, carte)], "tailscale_ips": [adresse de ce PC], "tailscale_ifaces": [nom de carte]}.
+    Tailscale n'est JAMAIS dans « all » (regles et filtres valables sur toutes les cartes)."""
+    lan, wg, ts, ts_ips, ts_ifaces = [], [], [], [], []
     for a in adapters or []:
         try:
             ip = ipaddress.ip_address(str(a.get("ip", "")))
             prefix = int(a.get("prefix", 32))
         except (ValueError, TypeError):
+            continue
+        if ip.version == 4 and ip in TAILNET:          # 100.64.0.0/10 : seulement par une carte Tailscale
+            alias = str(a.get("alias") or "").strip()
+            if is_tailscale(a) and alias:
+                if str(ip) not in ts_ips:
+                    ts_ips.append(str(ip))
+                if alias not in ts_ifaces:
+                    ts_ifaces.append(alias)
+                    ts.append((TAILNET, alias + (" (%s)" % a["desc"] if a.get("desc") else "")))
             continue
         if ip.version != 4 or ip.is_loopback or ip.is_link_local or not any(ip in p for p in PRIVATE):
             continue
@@ -171,7 +201,8 @@ def compute_networks(adapters, extra=(), wireguard_seen=()):
         if n not in seen:
             seen.add(n)
             all_nets.append(n)
-    return {"lan": lan, "wireguard": wg, "extra": ex, "all": [str(n) for n in all_nets]}
+    return {"lan": lan, "wireguard": wg, "extra": ex, "all": [str(n) for n in all_nets],
+            "tailscale": ts, "tailscale_ips": ts_ips, "tailscale_ifaces": ts_ifaces}
 
 
 def seed_from_rules(rules, known):
@@ -332,8 +363,28 @@ class Firewall:
             settings.save(NETS_FILE, data, self._config_dir)
         out = {"lan": [{"net": str(n), "from": l} for n, l in nets["lan"]],
                "wireguard": [{"net": str(n), "from": l} for n, l in nets["wireguard"]],
-               "extra": [str(n) for n in nets["extra"]], "all": nets["all"], "error": error}
+               "extra": [str(n) for n in nets["extra"]], "all": nets["all"], "error": error,
+               "tailscale": [{"net": str(n), "from": l} for n, l in nets["tailscale"]],
+               "tailscale_ips": list(nets["tailscale_ips"]), "tailscale_ifaces": list(nets["tailscale_ifaces"])}
         return out
+
+    def tailscale_ips(self):
+        """Adresses Tailscale de CE PC (canal des roles : un ami en 100.64.0.0/10 n'est accepte que s'il arrive sur
+        l'une d'elles). Meme cache que allowed_networks ; jamais d'exception."""
+        try:
+            self.allowed_networks()
+            with self._lock:
+                nets = self._nets
+            return list(nets.get("tailscale_ips") or []) if nets else []
+        except Exception:
+            return []
+
+    def stream_networks(self):
+        """Reseaux autorises a regarder la diffusion (MediaMTX) : allowed_networks + 100.64.0.0/10 si une carte
+        Tailscale est la. MediaMTX ne voit pas la carte : c'est le pare-feu (regles « (Tailscale) » limitees a la carte
+        Tailscale) qui refuse une adresse 100.x venue d'une autre carte."""
+        nets = self.allowed_networks()
+        return nets + ([str(TAILNET)] if self.tailscale_ips() else [])
 
     def set_extra(self, text):
         """Beta : « reseaux en plus » tapes par l'hote ('10.6.0.0/24, 172.20.0.0/16'). Prives seulement."""
@@ -362,16 +413,24 @@ class Firewall:
     def configure(self):
         return self._run_admin("configure", None, None)
 
-    def configure_lines(self, subnets):
-        """Commandes PowerShell des regles du lanceur pour ces reseaux (ne les applique pas)."""
-        if not subnets:
+    def configure_lines(self, subnets, tailscale_ifaces=()):
+        """Commandes PowerShell des regles du lanceur pour ces reseaux (ne les applique pas). tailscale_ifaces : cartes
+        Tailscale de ce PC -> regles « (Tailscale) » a part : 100.64.0.0/10 SEULEMENT par ces cartes."""
+        if not subnets and not tailscale_ifaces:
             raise ValueError("aucun reseau")
         lines = ["Remove-NetFirewallRule -Group %s -ErrorAction SilentlyContinue" % _q(GROUP)]
         remote = ",".join(_q(s) for s in subnets)
+        ifaces = ",".join(_q(s) for s in tailscale_ifaces)
         for name, proto, port, use in RULES:
-            lines.append("New-NetFirewallRule -DisplayName %s -Group %s -Description %s -Direction Inbound -Action Allow "
-                         "-Protocol %s -LocalPort %d -RemoteAddress %s -Profile Any | Out-Null"
-                         % (_q(name), _q(GROUP), _q("Lanceur NetWiimote : " + use), proto, port, remote))
+            if subnets:
+                lines.append("New-NetFirewallRule -DisplayName %s -Group %s -Description %s -Direction Inbound -Action Allow "
+                             "-Protocol %s -LocalPort %d -RemoteAddress %s -Profile Any | Out-Null"
+                             % (_q(name), _q(GROUP), _q("Lanceur NetWiimote : " + use), proto, port, remote))
+            if tailscale_ifaces:
+                lines.append("New-NetFirewallRule -DisplayName %s -Group %s -Description %s -Direction Inbound -Action Allow "
+                             "-Protocol %s -LocalPort %d -RemoteAddress %s -InterfaceAlias %s -Profile Any | Out-Null"
+                             % (_q(name + TS_SUFFIX), _q(GROUP), _q("Lanceur NetWiimote : " + use + " (Tailscale)"),
+                                proto, port, _q(str(TAILNET)), ifaces))
         return lines
 
     def _configure_plan(self):
@@ -382,14 +441,17 @@ class Firewall:
         except (OSError, ImportError):
             rules = None
         nets = self.networks(rules)
-        if not nets["all"]:
+        ts = nets.get("tailscale_ifaces") or []
+        if not nets["all"] and not ts:
             raise ValueError("aucun reseau local prive detecte (rien n'est ouvert a Internet)" +
                              (" : ajoute un reseau dans « Reseaux en plus »" if beta else ""))
         with self._lock:
             self._nets, self._nets_time = nets, time.monotonic()
+        lines = self.configure_lines(nets["all"], ts)
         if not beta:                                       # texte d'avant
-            return self.configure_lines(nets["all"]), "regles du lanceur creees ou mises a jour"
-        return self.configure_lines(nets["all"]), "regles du lanceur creees ou mises a jour (%s)" % ", ".join(nets["all"])
+            return lines, "regles du lanceur creees ou mises a jour"
+        return lines, "regles du lanceur creees ou mises a jour (%s)" % ", ".join(
+            nets["all"] + (["Tailscale %s par %s" % (TAILNET, ", ".join(ts))] if ts else []))
 
     def cleanup(self, ids):
         with self._lock:
@@ -467,6 +529,6 @@ class Firewall:
         if rules is None:
             out.update(rules=[], candidates=[], all_ok=False)
         else:
-            st = rule_status(rules, nets["all"] if nets else None)
+            st = rule_status(rules, nets["all"] if nets else None, bool(nets and nets.get("tailscale_ifaces")))
             out.update(rules=st, candidates=cleanup_candidates(rules), all_ok=all(e["level"] == "ok" for e in st))
         return out

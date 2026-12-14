@@ -97,14 +97,16 @@ def check_firewall(p, config_dir):
         known = set(nets["all"])
         extra = list(data["extra"]) + [x for x in fw.seed_from_rules(rules, known) if x not in data["extra"]]
         nets = fw.compute_networks(adapters, extra, data["wireguard_seen"])
-    if not nets["all"]:
+    ts = bool(nets.get("tailscale_ifaces"))
+    if not nets["all"] and not ts:
         return [line("error", title, "aucun reseau local prive trouve sur ce PC",
                      "branche ce PC a ta box (cable ou Wi-Fi), ou ajoute ton reseau dans « Reseaux en plus » "
                      "(page hote, Pare-feu de ce PC)")]
-    st = fw.rule_status(rules, nets["all"])
+    st = fw.rule_status(rules, nets["all"], ts)
     bad = [e for e in st if e["level"] != "ok"]
     if not bad:
-        where = ["reseau local"] + (["WireGuard"] if nets["wireguard"] else []) + (["reseaux en plus"] if nets["extra"] else [])
+        where = (["reseau local"] if nets["all"] else []) + (["WireGuard"] if nets["wireguard"] else []) + \
+                (["Tailscale"] if ts else []) + (["reseaux en plus"] if nets["extra"] else [])
         return [line("ok", title, "les %d regles sont en place (%s)" % (len(st), ", ".join(where)))]
     missing = sum(1 for e in bad if e["text"] == "manquante")
     parts = (["%d manquante%s" % (missing, "s" if missing > 1 else "")] if missing else []) + \

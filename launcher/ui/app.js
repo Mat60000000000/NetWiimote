@@ -226,6 +226,7 @@ function renderFirewallNets(n) {
   const p = el("p", undefined, "small");
   const parts = n.lan.map(x => x.net + " (réseau local, " + x.from + ")")
     .concat(n.wireguard.map(x => x.net + " (WireGuard, " + x.from + ")"))
+    .concat((n.tailscale || []).map(x => x.net + " (Tailscale, seulement par la carte " + x.from + ")"))
     .concat(n.extra.filter(x => !n.lan.concat(n.wireguard).some(y => y.net === x)).map(x => x + " (en plus)"));
   p.textContent = "Réseaux autorisés : " + (parts.length ? parts.join(", ")
     : "aucun détecté (rien ne sera ouvert : ajoute un réseau en plus)") + ". Jamais Internet.";

@@ -37,6 +37,7 @@ from .discord_invite import is_token
 PORT = 26792
 LOCAL = ["127.0.0.0/8"]           # ce PC : toujours accepte
 ALLOWED = LOCAL                   # par defaut (tests) ; le lanceur hote donne Firewall.allowed_networks
+TAILNET = "100.64.0.0/10"         # 15/12 : Tailscale, accepte SEULEMENT si l'ami arrive sur l'adresse Tailscale de ce PC
 MAX_PROFILE_META = 16 * 1024      # POST /profile (beta) : textes du profil
 MAX_PROFILE_IMAGE = 64 * 1024     # POST /profile/image (beta) : une image
 SEEN_FOR = 5.0          # un ami est "connecte" s'il a demande dans les 5 dernieres secondes
@@ -54,14 +55,29 @@ def trace_line(ip, name, code, ok, slots, offer=None, why=""):
                                                        (" (%s)" % why) if why else "", place)
 
 
-def allowed(ip, networks=ALLOWED):
-    try:
-        addr = ipaddress.ip_address(ip.split("%")[0])
-    except ValueError:
-        return False
+def _v4(ip):
+    addr = ipaddress.ip_address(str(ip).split("%")[0])
     if addr.version == 6 and addr.ipv4_mapped:
         addr = addr.ipv4_mapped
-    return any(addr in ipaddress.ip_network(n) for n in networks)
+    return addr
+
+
+def allowed(ip, networks=ALLOWED, local=None, tailnet=()):
+    """ip acceptee : dans un des reseaux, OU (15/12, Tailscale) ip en 100.64.0.0/10 arrivee sur une adresse Tailscale
+    de ce PC (local = adresse de ce PC qui a recu la demande ; tailnet = adresses des cartes Tailscale de ce PC).
+    Une adresse 100.x arrivee par une autre carte (operateur, partage de connexion) reste refusee."""
+    try:
+        addr = _v4(ip)
+    except ValueError:
+        return False
+    if any(addr in ipaddress.ip_network(n) for n in networks):
+        return True
+    if not local or not tailnet or addr.version != 4 or addr not in ipaddress.ip_network(TAILNET):
+        return False
+    try:
+        return str(_v4(local)) in {str(x) for x in tailnet}
+    except ValueError:
+        return False
 
 
 def parse_request(query):
@@ -121,7 +137,7 @@ def _valid_networks(nets):
 
 class RolesServer:
     def __init__(self, answer_fn, port=PORT, networks=ALLOWED, bind="0.0.0.0", access=None, update=None, udp_count=None,
-                 stream_busy=None, local=LOCAL):
+                 stream_busy=None, local=LOCAL, tailnet=None):
         """answer_fn(ip, name, slots, dsu) -> dict JSON ; access = SessionAccess (None : pas de code demande, tests) ;
         update = update_pack.UpdatePack (mise a jour en un clic des lanceurs amis) ou None ;
         networks = liste de reseaux, ou fonction qui la renvoie (relue a chaque demande : Firewall.allowed_networks) ;
@@ -133,6 +149,7 @@ class RolesServer:
         self._data_lock = threading.Lock()
         self._access = access
         self._networks = networks
+        self._tailnet = tailnet          # 15/12 : adresses Tailscale de ce PC (liste ou fonction ; None : aucune)
         self._local = list(local)
         self.port = port
         self._lock = threading.Lock()
@@ -165,6 +182,18 @@ class RolesServer:
             nets = []
         return self._local + [n for n in _valid_networks(nets) if n not in self._local]
 
+    def tailnet_ips(self):
+        """Adresses Tailscale de ce PC (Firewall.tailscale_ips) ; erreur ou rien : []."""
+        try:
+            t = self._tailnet() if callable(self._tailnet) else self._tailnet
+            return list(t or [])
+        except Exception:
+            return []
+
+    def accepts(self, ip, local):
+        """Filtre d'adresses du canal : reseaux autorises, ou Tailscale arrive sur la carte Tailscale de ce PC."""
+        return allowed(ip, self.networks(), local, self.tailnet_ips())
+
     def _handler(self):
         server = self
 
@@ -175,7 +204,7 @@ class RolesServer:
             def do_GET(self):
                 ip = self.client_address[0]
                 url = urllib.parse.urlparse(self.path)
-                if not allowed(ip, server.networks()):
+                if not server.accepts(ip, self._local_ip()):
                     return self._send(403, {"ok": False, "error": "adresse %s non autorisee" % ip})
                 if url.path == "/update/zip":
                     return self._send_update(ip, url.query)
@@ -253,6 +282,12 @@ class RolesServer:
                 server.trace(ip, trace_line(ip, name, code, True, slots, answer.get("slot_offer")))
                 self._send(200, answer)
 
+            def _local_ip(self):
+                try:
+                    return self.connection.getsockname()[0]     # adresse de CE PC qui a recu la demande
+                except (OSError, AttributeError, IndexError):
+                    return None
+
             def _hub(self):
                 hub = server.profiles
                 return hub if hub is not None and hub.enabled() else None
@@ -262,7 +297,7 @@ class RolesServer:
                 hub = self._hub()
                 if hub is None:
                     return self._send(404, {"ok": False, "error": "chemin inconnu"})
-                if not allowed(ip, server.networks()):
+                if not server.accepts(ip, self._local_ip()):
                     return self._send(403, {"ok": False, "error": "adresse %s non autorisee" % ip})
                 q = urllib.parse.parse_qs(url.query)
                 if server._access is not None and not server._access.check(ip, q.get("code", [""])[0]):

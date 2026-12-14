@@ -92,7 +92,9 @@ HINT = " — Si ca ne marche pas : debranche et rebranche la Dolphin Bar (ou ete
 AUTO_SEARCH_FAST = 3.0   # session commencee, aucune Wiimote connectee : recherche toutes les 3 s
 AUTO_SEARCH_SLOW = 10.0  # toutes les Wiimotes trouvees ont un pont (ou rien trouve depuis 2 min) : toutes les 10 s
 AUTO_SEARCH_PATIENCE = 120.0
-AUTO_LISTEN = 6.0        # recherche automatique = ECOUTE SEULE pendant 6 s (aucune ecriture vers la barre) ...
+AUTO_LISTEN = 3.5        # recherche automatique = ECOUTE SEULE pendant 3,5 s (aucune ecriture vers la barre) ...
+                         # 15/12 : 6 s -> 3,5 s : une recherche neuve (nouvelle liste des Wiimotes de Windows) toutes les
+                         # 4 s environ (avec le demarrage de Python) tant qu'aucune Wiimote n'est prise
 AUTO_LISTEN_GAP = 0.1    # ... puis la suivante presque tout de suite (un appui entre deux ecoutes serait perdu)
 SLOT_WARNING = ("ce numero de pont est peut-etre deja pris chez l'hote : demande-lui, "
                 "ou choisis un autre premier numero")
