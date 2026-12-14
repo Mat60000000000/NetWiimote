@@ -466,3 +466,14 @@ svg.mq-mini.lost { opacity: .6; }
 .wcol .whint.rel-wait { color: #f0a35e; font-weight: 600; }
 .wcol .whint.rel-ok { color: #3fb950; font-weight: 600; }
 .wcol .whint.rel-no { color: #ff5d5d; font-weight: 600; }
+/* 14/12 (point 10) : page ami, aucune Wiimote trouvee depuis un moment : message orange qui dit quoi faire */
+.search-warn { color: #f0a35e; font-weight: 600; }
+/* 14/12 (point 8) : carte GamePad adaptative. La largeur qui compte est celle de la zone des manettes (pas de la
+   fenetre) : sous 760 px, une seule colonne : image, puis textes horizontaux, puis les boutons sous l'image. */
+.pads-box { container-type: inline-size; container-name: pads; }
+@container pads (max-width: 760px) {
+  .gp-rect { flex-wrap: wrap; align-items: flex-start; gap: 12px 16px; padding: 16px 18px; }
+  .gp-rect > svg { flex: 0 0 auto; width: 150px; max-width: 100%; height: auto; }
+  .gp-rect .gp-mid { flex: 1 1 100%; min-width: 0; }
+  .gp-rect .take-btn, #nw-gp .take-btn, .gp-rect .free-btn { margin-left: 0; white-space: normal; }
+}

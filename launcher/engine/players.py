@@ -77,8 +77,17 @@ def device_label(dev):
     return dev.get("name", "?")
 
 
+def is_host_pad(dev):
+    """Manette branchee sur le PC de l'hote (Pro Controller, manette SDL / XInput, clavier, Wiimote de ce PC) : ni
+    Wiimote reseau (pont d'un ami) ni manette DSU (relais des amis, Mes manettes)."""
+    api = dev.get("api")
+    if api == "Wiimote":
+        return dev.get("netslot") is None or not 0 <= dev["netslot"] <= 3
+    return api != "DSUController"
+
+
 def kind_label(ctype):
-    return {"Wii U GamePad": "GamePad", "Wiimote": "Wiimote", "Wii U Pro Controller": "Manette Pro",
+    return {"Wii U GamePad": "GamePad", "Wiimote": "Wiimote", "Wii U Pro Controller": "Pro Controller",
             "Wii U Classic Controller": "Manette Classique"}.get(ctype, ctype or "?")
 
 
@@ -110,10 +119,14 @@ def build(controllers, relay, names, dsu_slot, friend_names=None, local_key=None
         key = device_key(dev, place)
         used_keys.add(key)
         name = active_name if key == "dsu:%d" % dsu_slot and active_name else names.get(key, "")
-        default = "Hote (manette de ce PC)" if key == local_key else "Joueur %d" % place
+        host_pad = is_host_pad(dev)               # manette de l'hote : son pseudo et son profil (core.profile_owners)
+        default = "Hote (manette de ce PC)" if key == local_key or host_pad else "Joueur %d" % place
+        device = device_label(dev)
+        if host_pad and ctype == "Wii U Pro Controller":
+            device = "Pro Controller (manette de ce PC)"
         players.append(dict(base, key=key, name=name, default_name=default,
-                            device=device_label(dev), motion=dev["motion"],
-                            can_get_gamepad=False))
+                            device=device, motion=dev["motion"],
+                            can_get_gamepad=False, host_pad=host_pad))
     friend_key = "dsu:%d" % dsu_slot
     if relay.get("running") and relay.get("agent_alive") and friend_key not in used_keys:
         waiting.append({"key": friend_key, "name": active_name or names.get(friend_key, ""), "default_name": "Ami (manette DSU)",

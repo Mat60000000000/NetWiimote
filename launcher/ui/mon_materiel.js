@@ -126,11 +126,13 @@ window.addEventListener("pywebviewready", async () => {
     status("Impossible de relire tes réponses : rien n'est coché.", true);
   }
   render();
-  for (const el of cards.concat(btButtons).concat([$("manque-btn")])) el.disabled = false;
+  for (const el of cards.concat(btButtons).concat([$("manque-btn"), $("count")])) el.disabled = false;
   detect();
 });
 
 // « Voir ce qu'il me manque » : attend la fin des enregistrements en cours, puis ouvre la page (elle relit le fichier)
+// pastille verte du haut (« Rien de coché » / « N éléments cochés ») : meme effet que le bouton du bas
+$("count").addEventListener("click", () => { if (!$("manque-btn").disabled) $("manque-btn").click(); });
 $("manque-btn").addEventListener("click", async () => {
   await queue;
   location.href = GUIDE ? "ce_qui_manque.html?guide=1&role=" + (GROLE || "") : "ce_qui_manque.html";

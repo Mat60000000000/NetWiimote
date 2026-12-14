@@ -43,14 +43,14 @@ SEEN_FOR = 5.0          # un ami est "connecte" s'il a demande dans les 5 dernie
 
 
 def trace_line(ip, name, code, ok, slots, offer=None, why=""):
-    """Une ligne pour le journal (beta) : jamais le code ni le jeton en entier (4 premiers caracteres)."""
+    """Une ligne pour le journal (beta) : seulement « code », « jeton » ou « sans code », AUCUN caractere du code ni du
+    jeton (le code n'a que 6 chiffres)."""
     code = str(code or "").strip()
     kind = "jeton" if is_token(code) else ("code" if code else "sans code")
-    shown = (code[:4] + "...") if code else "-"
     place = ",".join(str(s) for s in slots) if slots else "aucune"
     if offer is not None:
         place += " (proposees : %s)" % offer
-    return "ami %s pseudo=%r %s %s : %s%s, places %s" % (ip, name, kind, shown, "accepte" if ok else "REFUSE",
+    return "ami %s pseudo=%r %s : %s%s, places %s" % (ip, name, kind, "accepte" if ok else "REFUSE",
                                                        (" (%s)" % why) if why else "", place)
 
 

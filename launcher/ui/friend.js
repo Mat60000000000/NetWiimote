@@ -53,7 +53,10 @@ function renderFound(search) {
   $("search-text").textContent = search.busy && !joined ? "Recherche en cours..." : search.message;
   // pendant la session, pas d'orange : la recherche est automatique et le message dit ou on en est
   $("search-text").className = "small" + (!joined && !search.busy && search.done && !search.wiimotes.some(w => w.responding) ? " error" : "");
-  $("search-btn").disabled = search.busy;
+  // 14/12 : jamais grise par la recherche automatique ; au plus quelques secondes par sa propre recherche
+  $("search-btn").disabled = !!search.btn_busy;
+  $("search-warn").textContent = search.warn || "";
+  $("search-warn").classList.toggle("hidden", !search.warn);
   const key = JSON.stringify(search.wiimotes) + joined + $("first-slot").value + betaOn;
   if (key === lastFound) return;
   lastFound = key;

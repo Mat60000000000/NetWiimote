@@ -283,6 +283,20 @@ class RealHid:
         self.writes += 1
         return self.dev.write(payload) >= 0
 
+    def goodbye(self):
+        """Arret propre (14/12) : la Wiimote OUVERTE est remise au repos avant de fermer : mode 0x30 non continu, IR
+        coupee, voyants eteints. Rien n'est ecrit pendant une ecoute passive (pas de Wiimote ouverte). -> nombre d'ordres passes."""
+        n = 0
+        if self.dev is None:
+            return n
+        for rep in GOODBYE:
+            try:
+                if self.dev.write(rep) >= 0:
+                    n += 1
+            except (OSError, ValueError):
+                pass
+        return n
+
     def close(self):
         try:
             if self.dev:
@@ -324,6 +338,12 @@ RETRY_FAST, RETRY_FAST_FOR, RETRY_SLOW = 1.0, 20.0, 5.0   # recherche de la Wiim
 WRITE_FAILS = 2          # ecritures refusees ...
 WRITE_FAILS_FOR = 10.0   # ... en 10 s : Wiimote perdue
 SIGNS = (0x20, 0x30)     # ecoute passive : seuls signes de retour valables (etat, bouton en mode de base)
+GOODBYE = (bytes([0x12, 0x00, 0x30]), bytes([0x13, 0x00]), bytes([0x1A, 0x00]), bytes([0x11, 0x00]))   # arret propre
+STOP_CHECK = 0.1          # --stop-file : regarde toutes les 0,1 s si le lanceur demande l'arret
+
+
+class StopAsked(Exception):
+    """Le lanceur a demande l'arret (fichier --stop-file cree)."""
 CONFIRM_PAUSE = 2.0      # verification ratee sur une interface : pas de nouvelle verification avant 2 s
 # 27/11/2026 : chez un ami la reprise prenait 20 a 75 s : la verification passait par la connexion d'ecoute, ouverte quand
 # l'emplacement etait vide ; les lectures y arrivent, mais les ecritures y sont sans doute refusees. Chaque verification
@@ -520,8 +540,14 @@ def run(args, device):
                 return
 
     print("Bridge -> %s (slot %d). Ctrl+C pour arreter." % (args.host, args.slot))
+    stop_file = getattr(args, "stop_file", None)
+    stop_t = 0.0
     while True:
         now = time.monotonic()
+        if stop_file and now - stop_t >= STOP_CHECK:
+            stop_t = now
+            if os.path.exists(stop_file):
+                raise StopAsked()
         if not connected:
             if passive_ok and (lost_once or tries >= ACTIVE_TRIES):
                 # ECOUTE PASSIVE : aucune ecriture vers la barre ; on attend qu'un rapport arrive tout seul (bouton
@@ -788,6 +814,8 @@ def main():
     ap.add_argument("--led-file", default=None,
                     help="(lanceur, beta) fichier : \"1\" = la Wiimote allume le voyant de sa place (Wiimote 1 -> voyant 1)")
     ap.add_argument("--ir", action="store_true", help="(diagnostic) affiche les points infrarouges vus par la Wiimote")
+    ap.add_argument("--stop-file", default=None,
+                    help="(lanceur) fichier : des qu'il existe, arret propre (Wiimote remise en mode 0x30, IR coupee, voyants eteints)")
     ap.add_argument("--simulate", action="store_true", help="(test) simule une Wiimote sans materiel")
     args = ap.parse_args()
     if args.simulate:
@@ -800,9 +828,27 @@ def main():
             print("Le module 'hid' manque. Installe-le avec :  pip install hidapi")
             sys.exit(1)
     try:
-        run(args, device)
-    except KeyboardInterrupt:
+        import signal
+        if hasattr(signal, "SIGBREAK"):                      # Ctrl+Pause / fermeture de console : comme Ctrl+C
+            signal.signal(signal.SIGBREAK, signal.default_int_handler)
+    except (ImportError, ValueError, OSError):
         pass
+    try:
+        run(args, device)
+    except (KeyboardInterrupt, StopAsked):
+        pass
+    finally:
+        # arret propre (Ctrl+C, Ctrl+Pause, fichier d'arret du lanceur) : Wiimote remise au repos. Un arret force
+        # (taskkill /F) ne passe jamais ici : find_wiimotes.py remet alors la Wiimote au repos a la recherche suivante.
+        bye = getattr(device, "goodbye", None)
+        n = 0
+        try:
+            n = bye() if bye else 0
+            device.close()
+        except Exception:
+            pass
+        print("%s arret propre : %s" % (time.strftime("%H:%M:%S"), "Wiimote remise au repos (mode 0x30, IR coupee, "
+              "voyants eteints)" if n else "aucune Wiimote ouverte, rien envoye"), flush=True)
 
 
 if __name__ == "__main__":

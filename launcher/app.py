@@ -613,6 +613,7 @@ def main():
     if not first and discord_invite.launched_by_discord():
         return
     updater.mark_started(HERE, settings.CONFIG_DIR)     # « cette version demarre » (verifie apres une mise a jour)
+    updater.clean_old_temp_async()      # anciens %TEMP%\netwiimote_maj_* (plus d'1 h sans changement), fil a part
     try:          # etape 15 bis (beta) : config\\journaux\\lanceur.txt (plantage Python avec la trace complete)
         if profile.get_beta(settings.CONFIG_DIR):
             journaux.installer_lanceur(settings.CONFIG_DIR)

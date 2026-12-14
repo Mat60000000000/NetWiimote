@@ -157,7 +157,8 @@ BRIDGE_WAIT = 6.0          # un pont pas encore vert (connexion en cours) : on r
 
 def run(host, code, version_local, bridges=(), progress=lambda t: None, roles_port=ROLES_PORT, udp_port=UDP_PORT,
         decode=None, extra=()):
-    """Lance tout le test. Renvoie {"lines": [...], "report": texte a copier}.
+    """Lance tout le test. Renvoie {"lines": [...], "report": texte a copier}. host vide ou None : pas de partie
+    reseau (une ligne dit quoi faire), le reste (version, PC, Wiimotes, manettes) est teste.
     bridges : liste des etats des ponts, ou fonction qui la renvoie (relue a la fin du test, pas au debut).
     decode : decodage H.264 annonce par WebView2 (mesure par la page) ; extra : [(texte, fonction -> lignes)] (manettes)."""
     out = []
@@ -166,7 +167,7 @@ def run(host, code, version_local, bridges=(), progress=lambda t: None, roles_po
 
     # 1. chemin vers l'hote
     progress("chemin vers l'hote...")
-    local = local_addr_to(host)
+    local = local_addr_to(host) if host else None
     wg = wireguard_adapters()
     wg_ips = wireguard_addresses() if wg else set()
     wg_up = [n for n, st in (wg or []) if st.lower() == "up"]
@@ -175,7 +176,11 @@ def run(host, code, version_local, bridges=(), progress=lambda t: None, roles_po
     except ValueError:
         host_ip = None
     same_lan = bool(local and host_ip and ipaddress.ip_network(local + "/24", strict=False) == ipaddress.ip_network(str(host_ip) + "/24", strict=False))
-    if local and local in (wg_ips or ()):
+    if not host:
+        out.append(line("info", "Hote", "pas d'adresse d'hote : la connexion a l'hote n'est pas testee (le reste l'est)",
+                        "tape l'adresse de l'hote (par exemple 192.168.1.20, donnee par l'hote) et son code, puis refais "
+                        "le test pour verifier aussi la connexion"))
+    elif local and local in (wg_ips or ()):
         out.append(line("ok", "WireGuard", "le trafic vers l'hote passe par WireGuard (adresse de ce PC : %s)" % local))
     elif same_lan:
         out.append(line("ok", "Reseau", "meme reseau local que l'hote (adresse de ce PC : %s) : pas besoin de WireGuard" % local))
@@ -194,9 +199,11 @@ def run(host, code, version_local, bridges=(), progress=lambda t: None, roles_po
 
     # 2. lanceur de l'hote
     progress("lanceur de l'hote...")
-    tcp = tcp_check(host, roles_port)
+    tcp = tcp_check(host, roles_port) if host else None
     host_info, test_ok = None, False
-    if tcp == "timeout":
+    if tcp is None:
+        pass                                   # pas d'adresse : deja dit a l'etape 1
+    elif tcp == "timeout":
         out.append(line("error", "Hote", "aucune reponse de %s (port TCP %d)" % (host, roles_port),
                         "verifie que WireGuard est actif et que l'hote a ouvert son lanceur ; verifie l'adresse de l'hote"))
     elif tcp == "refused":
@@ -364,7 +371,7 @@ def make_report(host, version_local, local, lines):
     mark = {"ok": "OK  ", "warn": "ATTENTION", "error": "PROBLEME", "info": "info"}
     rows = ["Rapport NetWiimote - %s" % time.strftime("%Y-%m-%d %H:%M"),
             "lanceur ami version %s (empreinte %s)" % (version_local["version"], version_local["id"]),
-            "hote %s, ce PC %s" % (host, local or "?"), ""]
+            "hote %s, ce PC %s" % (host or "(pas d'adresse)", local or "?"), ""]
     for l in lines:
         rows.append("[%s] %s : %s" % (mark.get(l["level"], l["level"]), l["title"], l["text"]))
         if l["action"]:

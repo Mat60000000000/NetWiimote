@@ -8,7 +8,7 @@
 <style>
 /* Ce qu'il me manque (beta, etape 5) : repris de la 1re maquette (Main.dc.html, vue « manque »), couleurs du Guide du materiel */
 html:has(body.gap), body.gap { background: #0e141b; color: #e6edf3; }
-.gap .page { max-width: 1180px; padding: 24px 24px 120px; }
+.gap .page { max-width: 1180px; padding: 24px 24px 40px; }
 .gap .top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
 .gap .top .grow { flex: 1; }
 .gap .step-no { font-size: 13px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #8391a3; margin: 0; }
@@ -44,8 +44,8 @@ html:has(body.gap), body.gap { background: #0e141b; color: #e6edf3; }
 .gap .next-row { display: flex; align-items: center; justify-content: flex-end; margin-top: 14px; gap: 14px; }
 .gap .go { display: inline-block; padding: 10px 22px; border-radius: 8px; border: 0; background: #3be0c0; color: #08251F; font-size: 14px;
   font-weight: 700; white-space: nowrap; cursor: pointer; }
-/* barre du bas, separee de « Suivant » (historique 4 : tout en bas, fixe) */
-.gap .more { position: fixed; left: 24px; right: 24px; bottom: 16px; z-index: 10; max-width: 1132px; margin: 0 auto; display: flex;
+/* barre du bas, separee de « Suivant » : dans la page, sous « Suivant » (fixe, elle recouvrait la derniere carte) */
+.gap .more { margin: 22px 0 0; display: flex;
   align-items: center; justify-content: space-between; gap: 16px; padding: 14px 18px; background: #0e141b; border: 1px dashed #3A4152;
   border-radius: 12px; box-sizing: border-box; }
 .gap .more .x { font-size: 13px; color: #9aa7b8; line-height: 1.5; }
@@ -85,7 +85,7 @@ html:has(body.gap), body.gap { background: #0e141b; color: #e6edf3; }
 }
 @media (max-width: 560px) {
   .gap .more { flex-direction: column; align-items: flex-start; gap: 8px; }
-  .gap .page { padding-bottom: 170px; }
+  .gap .page { padding-bottom: 40px; }
 }
 .gap .skip { background: transparent; border: none; color: #8391a3; text-decoration: underline; padding: 8px 4px; cursor: pointer; font: inherit; font-size: 14px; }
 </style>
@@ -109,9 +109,9 @@ html:has(body.gap), body.gap { background: #0e141b; color: #e6edf3; }
 <div id="sec-opt" class="hidden"><div class="group" id="opt-label">Facultatif</div><div id="list-opt"></div></div>
 
 <div class="next-row"><button type="button" class="go" id="next-btn">Suivant →</button></div>
-</main>
 
 <div class="more"><div class="x">Si tu veux en savoir plus sur l'utilité du matériel :</div><button type="button" class="go" id="guide-btn">Clique ici</button></div>
+</main>
 
 <div class="help hidden" id="help" role="dialog" aria-modal="true" aria-label="Comment vérifier si ton PC a le Bluetooth">
   <div class="shade" id="help-shade"></div>

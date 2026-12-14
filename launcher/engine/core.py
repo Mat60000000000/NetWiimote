@@ -304,7 +304,7 @@ class Engine:
             key, who = p["key"], []
             if key.startswith("net:"):
                 who = [f["addr"] for f in friends if int(key[4:]) in (f.get("slots") or [])]
-            elif key == local_key:
+            elif key == local_key or p.get("host_pad"):      # Mes manettes, ou manette branchee sur ce PC (Pro Controller)
                 who = ["hote"]
             elif dsu_key and key == dsu_key:
                 rf = self._relay_friend(rstate)                  # vivant, ou le dernier vu (parti) : sa photo reste

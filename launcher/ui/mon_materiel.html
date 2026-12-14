@@ -17,7 +17,9 @@ html:has(body.mine), body.mine { background: #0e141b; color: #e6edf3; }
 .mine .head-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .mine h1 { font-size: 26px; margin: 0 0 6px; }
 .mine .lead { font-size: 14px; color: #9aa7b8; margin: 0; line-height: 1.5; }
-.mine .count { font-size: 13px; font-weight: 600; color: #08251F; background: #3be0c0; border-radius: 999px; padding: 6px 14px; white-space: nowrap; }
+.mine .count { font-size: 13px; font-weight: 600; color: #08251F; background: #3be0c0; border-radius: 999px; padding: 6px 14px; white-space: nowrap;
+  border: 0; font-family: inherit; cursor: pointer; }
+.mine .count:disabled { cursor: default; }
 .mine .group { font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #8391a3; margin: 20px 0 10px; }
 .mine .cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
 .mine .item { display: flex; flex-direction: column; gap: 10px; text-align: left; padding: 12px; border-radius: 12px; color: #e6edf3;
@@ -93,7 +95,7 @@ html:has(body.mine), body.mine { background: #0e141b; color: #e6edf3; }
     <h1>Mon matériel</h1>
     <p class="lead">Coche ce que tu possèdes. Les versions blanche et noire se cochent ensemble.</p>
   </div>
-  <div class="count" id="count">Rien de coché</div>
+  <button type="button" class="count" id="count" disabled title="Comme le bouton du bas">Rien de coché</button>
 </div>
 
 <div class="detect">

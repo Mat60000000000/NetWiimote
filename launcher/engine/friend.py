@@ -32,6 +32,7 @@ import shutil
 import socket
 import struct
 import subprocess
+import tempfile
 import threading
 import time
 import zlib
@@ -82,6 +83,11 @@ REFUSED_TEXT = "le code de session a change, entre le nouveau code puis clique s
 REMOVED_TEXT = {"kicked": "tu as ete retire de la session par l'hote (expulse) : tu peux revenir avec le code, clique sur Rejoindre",
                 "banned": "tu as ete retire de la session par l'hote (banni) : l'hote doit te readmettre avant que tu puisses revenir"}
 NOT_FOUND_HINT = 20.0    # Wiimote pas trouvee depuis 20 s : conseil "debranche et rebranche la Dolphin Bar"
+STOP_POLITE = 0.8        # 14/12 : un pont a qui on demande l'arret a 0,8 s pour remettre sa Wiimote au repos (sinon tue)
+CLICK_BUSY = 5.0         # 14/12 : bouton « Chercher les Wiimotes » grise au plus 5 s (sa propre recherche), jamais par l'auto
+NO_WIIMOTE_WARN = 20.0   # 14/12 : session sans aucune Wiimote connectee depuis 20 s : message orange
+NO_WIIMOTE_TEXT = ("Aucune Wiimote trouvee : appuie sur un bouton de la Wiimote (1 ou 2). Toujours rien ? Retire une "
+                   "pile puis remets-la, ou debranche puis rebranche la Dolphin Bar. Puis clique sur « Chercher les Wiimotes ».")
 HINT = " — Si ca ne marche pas : debranche et rebranche la Dolphin Bar (ou eteins et rallume la Wiimote)"
 AUTO_SEARCH_FAST = 3.0   # session commencee, aucune Wiimote connectee : recherche toutes les 3 s
 AUTO_SEARCH_SLOW = 10.0  # toutes les Wiimotes trouvees ont un pont (ou rien trouve depuis 2 min) : toutes les 10 s
@@ -131,6 +137,14 @@ class Proc:
         self._journal = journal if capture else None
         if self._journal is not None:
             self._journal.write("=== lancement : %s ===" % " ".join(str(c) for c in cmd))
+        # 14/12 : pont lance avec --stop-file : arret demande d'abord (fichier), tue seulement s'il ne s'arrete pas
+        self.stop_file = str(cmd[list(cmd).index("--stop-file") + 1]) if "--stop-file" in list(cmd)[:-1] else None
+        self._asked_t = None
+        if self.stop_file:
+            try:
+                os.remove(self.stop_file)
+            except OSError:
+                pass
         self.p = subprocess.Popen(cmd, cwd=cwd, env=env, stdin=subprocess.DEVNULL,
                                   stdout=subprocess.PIPE if capture else subprocess.DEVNULL,
                                   stderr=subprocess.STDOUT if capture else subprocess.DEVNULL,
@@ -170,9 +184,34 @@ class Proc:
         with self._lock:
             return self.lines[-1] if self.lines else ""
 
+    def ask_stop(self):
+        """Demande d'arret propre (fichier --stop-file) : le pont remet sa Wiimote au repos puis s'arrete seul."""
+        if not self.stop_file or self._asked_t is not None:
+            return
+        self._asked_t = time.monotonic()
+        try:
+            with open(self.stop_file, "w") as f:
+                f.write("stop")
+        except OSError:
+            pass
+
     def stop(self, timeout=3.0):
         """Arrete le processus ET ses enfants (py.exe -> python.exe) : sinon python.exe peut rester en vie et garder
-        la Dolphin Bar ouverte."""
+        la Dolphin Bar ouverte. Pont avec --stop-file : d'abord l'arret propre (au plus STOP_POLITE s depuis la demande)."""
+        if self.stop_file:
+            if self.alive():
+                self.ask_stop()
+                try:
+                    self.p.wait(max(0.0, STOP_POLITE - (time.monotonic() - self._asked_t)))
+                except (OSError, subprocess.SubprocessError):
+                    pass
+            try:
+                os.remove(self.stop_file)
+            except OSError:
+                pass
+            if not self.alive():
+                procs.kill_tree(self.p.pid)                # py.exe parti : un python.exe enfant eventuel aussi
+                return
         procs.kill_tree(self.p.pid)
         try:
             self.p.wait(timeout)
@@ -438,6 +477,9 @@ class Friend:
         self._search = {"busy": False, "done": False, "message": "", "wiimotes": []}
         self._search_auto = False                       # la recherche en cours est l'ecoute automatique
         self._click_pending = False                     # clic « Chercher les Wiimotes » pendant cette ecoute : lance a sa fin
+        self._search_killed = False                     # 14/12 : l'ecoute en cours a ete interrompue par le clic
+        self._search_click_t = 0.0                      # 14/12 : debut de la recherche lancee par le bouton
+        self._nowii_t = None                            # 14/12 : session sans Wiimote connectee depuis ce moment
         self._steam = None                              # dict : enabled, sc2dsu_state, sc2dsu_error, ...
         self._sc2dsu_proc = None
         self._agent = None                              # (Proc, AgentWatch)
@@ -495,8 +537,9 @@ class Friend:
                 "progress": self._progress,
                 "settings": dict(self._settings),
                 "python": dict(self._python) if self._python else None,
-                "search": {"busy": self._search["busy"], "done": self._search["done"],
-                           "message": self._search["message"], "wiimotes": list(self._search["wiimotes"])},
+                "search": dict({"busy": self._search["busy"], "done": self._search["done"],
+                                "message": self._search["message"], "wiimotes": list(self._search["wiimotes"])},
+                               **self._search_flags(bridges)),
                 "last_reply": self._last_reply,
                 "beta": beta,
                 "slot_info": dict(self._slot_info) if self._slot_info else None,   # beta : place proposee ou non
@@ -862,8 +905,9 @@ class Friend:
     def test_connection(self, host, code, decode=None):
         """Bouton « Tester ma connexion et mon PC » (fil a part ; resultat dans get_state()["nettest"])."""
         h = clean_host(host)
-        if h is None:
+        if h is None and str(host or "").strip():
             return self._reply({"ok": False, "message": "adresse de l'hote invalide : tape par exemple 192.168.1.20"})
+        # pas d'adresse : test quand meme (PC, Wiimotes, Steam Controller), sans la partie reseau (nettest.run)
         code = "".join(ch for ch in str(code or "") if ch.isdigit())
         with self._lock:
             invite = self._invite if self._phase in ("joining", "running") else None
@@ -1065,16 +1109,41 @@ class Friend:
         ok = settings.save("ami.json", data, self._config_dir)
         return {"ok": ok, "message": "reglages enregistres" if ok else "reglages non enregistres"}
 
+    def _search_flags(self, bridges, now=None):
+        """(sous self._lock) 14/12 : btn_busy = bouton grise (seulement sa propre recherche, au plus CLICK_BUSY s ; jamais
+        par la recherche automatique) ; warn = message orange si la session n'a aucune Wiimote connectee depuis
+        NO_WIIMOTE_WARN s."""
+        now = time.monotonic() if now is None else now
+        btn_busy = bool(self._search["busy"]) and not self._search_auto and not self._click_pending \
+            and now - self._search_click_t < CLICK_BUSY
+        if self._phase in ("joining", "running") and not any(w.opened_at is not None for _, w in bridges):
+            if self._nowii_t is None:
+                self._nowii_t = now
+        else:
+            self._nowii_t = None
+        warn = NO_WIIMOTE_TEXT if self._nowii_t is not None and now - self._nowii_t >= NO_WIIMOTE_WARN else ""
+        return {"btn_busy": btn_busy, "warn": warn}
+
     def search_wiimotes(self):
+        """Bouton « Chercher les Wiimotes » : marche A TOUT MOMENT (14/12). Ecoute automatique en cours (ou recherche du
+        bouton bloquee plus de CLICK_BUSY s) : elle est interrompue et le test actif part tout de suite."""
         with self._lock:
-            if self._search["busy"] and self._search_auto:     # ecoute automatique en cours : le test actif suit
+            if self._search["busy"]:
+                if not self._search_auto and not self._click_pending and \
+                        time.monotonic() - self._search_click_t < CLICK_BUSY:
+                    return {"ok": True, "message": "recherche deja en cours"}
                 self._click_pending = True
                 self._search["message"] = "recherche des Wiimotes..."
-                return {"ok": True, "message": "recherche des Wiimotes..."}
-            if self._search["busy"]:
-                return {"ok": True, "message": "recherche deja en cours"}
-            self._search.update(busy=True, message="recherche des Wiimotes...")
-        threading.Thread(target=self._search_worker, daemon=True).start()
+                pids = procs.tracked()
+                self._search_killed = self._search_killed or bool(pids)
+            else:
+                self._search.update(busy=True, message="recherche des Wiimotes...")
+                self._search_click_t = time.monotonic()
+                pids = None
+        if pids is None:
+            threading.Thread(target=self._search_worker, daemon=True).start()
+        elif pids:                                    # SEULEMENT la recherche en cours (pas celle que le clic va lancer)
+            threading.Thread(target=lambda: [procs.kill_tree(pid) for pid in pids], daemon=True).start()
         return {"ok": True, "message": "recherche des Wiimotes..."}
 
     def _auto_search_loop(self):
@@ -1436,19 +1505,27 @@ class Friend:
             msg = "recherche impossible : %s" % e
         finally:
             with self._lock:
-                click = auto and self._click_pending
+                click = self._click_pending          # clic pendant cette recherche : la recherche du bouton suit
+                killed, self._search_killed = self._search_killed and click, False
                 self._click_pending = False
                 self._search_auto = False
-                self._search.update(busy=click, done=True, message="recherche des Wiimotes..." if click else msg, wiimotes=found)
-            self._trace_search(found, auto, msg)
-            try:
-                self._add_found_bridges(found)      # session deja commencee : la Wiimote part tout de suite
-                if found or msg.startswith("aucune Wiimote"):
-                    self._joined_search_message()   # sinon (Python, hidapi, recherche impossible) : le vrai message reste
-            except Exception as e:
-                with self._lock:
-                    self._search["message"] = "%s (pont non lance : %s)" % (msg, e)
-            if click:
+                if click:
+                    self._search_click_t = time.monotonic()
+                if killed:                           # ecoute interrompue par le clic : son resultat (vide) ne compte pas
+                    self._search.update(busy=True, message="recherche des Wiimotes...")
+                else:
+                    self._search.update(busy=click, done=True, message="recherche des Wiimotes..." if click else msg,
+                                        wiimotes=found)
+            if not killed:                           # ecoute interrompue par le clic : ni journal ni pont (resultat vide)
+                self._trace_search(found, auto, msg)
+                try:
+                    self._add_found_bridges(found)      # session deja commencee : la Wiimote part tout de suite
+                    if found or msg.startswith("aucune Wiimote"):
+                        self._joined_search_message()   # sinon (Python, hidapi, recherche impossible) : le vrai message reste
+                except Exception as e:
+                    with self._lock:
+                        self._search["message"] = "%s (pont non lance : %s)" % (msg, e)
+            if click:                                # meme apres une sortie anticipee (sinon le bouton resterait grise)
                 threading.Thread(target=self._search_worker, daemon=True).start()   # le clic : test actif
 
     def _trace_search(self, found, auto, msg):
@@ -1497,7 +1574,10 @@ class Friend:
     def _bridge_args(self, cmd, host, slot, iface):
         args = cmd + ["-u", os.path.join(self._dir, "wiimote_bridge.py"), "--host", "%s:%d" % (host, BRIDGE_PORT),
                       "--slot", str(slot), "--verbose", "--held-file", os.path.join(self._config_dir, HELD_FILE),
-                      "--led-file", beta_profile.write_led_file(self._config_dir)]   # beta : voyant de la place
+                      "--led-file", beta_profile.write_led_file(self._config_dir),   # beta : voyant de la place
+                      # 14/12 : arret propre (Wiimote remise au repos) ; fichier dans %TEMP%, efface apres l'arret
+                      "--stop-file", os.path.join(tempfile.gettempdir(), "netwiimote_pont_arret_%d_%s.flag" % (
+                          slot, os.urandom(4).hex()))]
         if iface is not None:
             args += ["--interface", str(iface)]
         return args
@@ -1823,6 +1903,10 @@ class Friend:
             self._bridge_launch = None
             agent, self._agent = self._agent, None
             sc2, self._sc2dsu_proc = self._sc2dsu_proc, None
+        for p, _ in bridges:                               # 14/12 : tous les ponts remettent leur Wiimote au repos
+            ask = getattr(p, "ask_stop", None)            # en meme temps (au plus STOP_POLITE s en tout)
+            if ask:
+                ask()
         for p, _ in bridges:
             p.stop()
         procs.kill_tracked()                               # recherche des Wiimotes en cours

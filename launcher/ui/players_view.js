@@ -401,7 +401,7 @@ const NWPlayers = (() => {
       const sorted = players.slice().sort((a, b) => (a.place === hostPlace ? -1 : b.place === hostPlace ? 1 : a.place - b.place));
       for (const p of sorted) {
         const prof = profOf(p), w = p.place >= 2 ? p.place : null, s0 = stateOf(p);
-        const tag = slotName(p.place) + (s0 === "perdue" ? " : perdue" : "");
+        const tag = slotName(p.place) + (p.kind === "Pro Controller" ? " · Pro Controller" : "") + (s0 === "perdue" ? " : perdue" : "");
         const dev = /^Wiimote reseau \(pont \d+\)$/.test(p.device || "") ? "Wiimote + Dolphin Bar" : (p.device || "");   // Wiimote venue du pont
         row(prof, playerName(p), (p.place === hostPlace ? "Hôte · " : "") + dev, tag, s0 === "perdue" ? "lost" : "on",
             s0, (p.swappable || p.gamepad) ? "place:" + p.place : null, w,
@@ -476,7 +476,7 @@ const NWPlayers = (() => {
       const stk = p ? (pads[String(place)] === "perdue" ? "perdue" : "ok") : "aucune";
       const S = MQ_ST[stk];
       col.style.borderColor = S[3];
-      col.appendChild(el("div", "mq-label", slotName(place)));
+      col.appendChild(el("div", "mq-label", slotName(place) + (p && p.kind === "Pro Controller" ? " · Pro Controller" : "")));
       const big = mqWiimote(p ? prof : null, place - 1, 54, 135);      // 44 x 110 de la maquette agrandie de 23 %
       big.setAttribute("class", "w-big");
       big.style.opacity = S[4];

@@ -54,6 +54,12 @@ def run(cmd, timeout=30, track=False):
     return subprocess.CompletedProcess(cmd, p.returncode, out, err)
 
 
+def tracked():
+    """pid des commandes run(track=True) en cours (14/12 : le bouton interrompt SEULEMENT celles-la)."""
+    with _lock:
+        return list(_running)
+
+
 def kill_tracked():
     """Arrete les commandes run(track=True) en cours (recherche lancee juste avant Quitter)."""
     with _lock:

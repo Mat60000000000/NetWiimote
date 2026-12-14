@@ -5,8 +5,10 @@
 Le numero DSU de l'ami (friend_slot chez sc2dsu) apparait dans Cemu sous le numero slot ; CRC32 recalcules.
 
 Plusieurs amis : le relais garde tous les agents admis (code de session), mais un seul est ACTIF : seule sa manette va
-a Cemu, et seul lui recoit les demandes de Cemu. Les autres attendent. Le premier arrive devient actif s'il n'y a
-personne (ou si l'actif se tait depuis LOST s) ; sinon l'hote choisit (set_active, bouton « Donner le GamePad »).
+a Cemu, et seul lui recoit les demandes de Cemu. Les autres attendent. Le tout premier ami arrive devient actif ; le
+meme PC que l'actif reprend sa place s'il relance son agent (actif muet depuis LOST s). Quand l'actif part (ou est
+retire), le GamePad ne passe JAMAIS tout seul a un autre ami : il reste libre pour l'hote (retour automatique, voir
+core.GP_RETURN_AFTER) ; l'hote le redonne avec set_active (bouton « Donner le GamePad »).
 
 Etat neutre : Cemu garde indefiniment le dernier etat recu d'une manette DSU (le personnage continue d'avancer). Le
 relais envoie donc a Cemu une manette au repos (boutons relaches, sticks au centre, gyro a 0) a chaque bascule, quand
@@ -28,7 +30,7 @@ TEST_MAX = 400    # paquets de test comptes au plus par identifiant (au dela : n
 MSG_INFO, MSG_DATA = 0x100001, 0x100002
 MSG_RUMBLE = 0x100003   # Cemu NetWiimote -> agent de l'ami : vibration d'une manette (octet 21 = numero, 29 = force)
 ALIVE = 3.0       # agent vivant : un paquet recu depuis moins de 3 s
-LOST = 10.0       # actif considere parti : un autre ami peut prendre sa place tout seul
+LOST = 10.0       # actif muet depuis 10 s : son PC peut reprendre la place (agent relance), jamais un autre ami
 FORGET = 30.0     # agent oublie (plus affiche)
 SILENT = 1.5      # actif sans donnees manette depuis 1,5 s : Cemu recoit l'etat neutre
 NEUTRAL_REPEAT = 1.0
@@ -123,6 +125,7 @@ class DsuRelay:
         self._thread = None
         self._error = None
         self._agent = None                     # agent ACTIF (adresse ip, port)
+        self._had_agent = False                # un ami a deja eu le GamePad : plus de prise automatique par un autre
         self._agent_seen = 0.0
         self._agents = {}                      # tous les agents admis : adresse -> dernier paquet
         self._cemu = None
@@ -199,7 +202,7 @@ class DsuRelay:
             addr = max(cands)[1]                 # meme PC relance : le plus recent
             switched = addr != self._agent
             if switched:
-                self._agent, self._agent_seen = addr, self._agents[addr]
+                self._agent, self._agent_seen, self._had_agent = addr, self._agents[addr], True
                 self._seen_slots = set()
                 self._last_data_t = time.monotonic()  # le nouveau n'a encore rien envoye : pas de "silence" tout de suite
         if switched:
@@ -303,6 +306,14 @@ class DsuRelay:
             up.close()
             front.close()
 
+    def _takes_over(self, addr, now):
+        """(verrou tenu) Ce paquet rend-il cet agent actif tout seul ? Oui pour le tout premier ami (personne n'a encore
+        eu le GamePad), et pour le MEME PC que l'actif muet depuis LOST s (agent relance : autre port). Jamais un AUTRE
+        ami a la place d'un ami parti ou retire : le GamePad reste libre pour l'hote."""
+        if self._agent is None:
+            return not self._had_agent
+        return addr != self._agent and addr[0] == self._agent[0] and now - self._agent_seen >= LOST
+
     def _check_silence(self, now):
         """Ami actif muet (lanceur ferme, manette eteinte, reseau coupe) : manette au repos, renvoyee chaque seconde."""
         with self._lock:
@@ -321,8 +332,8 @@ class DsuRelay:
             return
         with self._lock:
             self._agents[addr] = now
-            if self._agent is None or (addr != self._agent and now - self._agent_seen >= LOST):
-                self._agent = addr               # personne d'actif (ou l'actif est parti) : celui-ci le devient
+            if self._takes_over(addr, now):
+                self._agent, self._had_agent = addr, True   # tout premier ami, ou meme PC relance
                 self._seen_slots = set()         # (l'etat neutre a deja ete envoye pendant le silence de l'ancien)
             if addr != self._agent:
                 return                           # en attente : sa manette ne va pas a Cemu

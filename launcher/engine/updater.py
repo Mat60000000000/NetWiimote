@@ -43,6 +43,42 @@ TMP = "maj_tmp"
 DETACHED = 0x00000008 | 0x00000200 | 0x01000000      # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP | BREAKAWAY_FROM_JOB
 START_TIMEOUT = 45          # la nouvelle version doit demarrer en 45 s (300 s par INSTALLER_ET_JOUER.bat)
 INSTALLER_TIMEOUT = 300
+TEMP_PREFIX = "netwiimote_maj_"            # %TEMP%\netwiimote_maj_<hasard> : script de remplacement (apply)
+TEMP_MAX_AGE = 3600.0                      # efface seulement si rien n'y a change depuis 1 h (jamais celui en cours)
+
+
+def clean_old_temp(tmpdir=None, max_age=TEMP_MAX_AGE, now=None, keep=()):
+    """Efface les anciens dossiers %TEMP%/netwiimote_maj_* (le lanceur ne les effacait jamais). Celui d'une mise a
+    jour en cours n'est jamais touche : un dossier dont un fichier a change depuis moins de max_age est garde, ainsi
+    que ceux de keep. Ce prefixe seulement, dossiers seulement. Ne leve jamais. Renvoie les noms effaces."""
+    removed = []
+    try:
+        tmpdir = tmpdir or tempfile.gettempdir()
+        now = time.time() if now is None else now
+        for name in sorted(os.listdir(tmpdir)):
+            path = os.path.join(tmpdir, name)
+            if not name.lower().startswith(TEMP_PREFIX) or name in keep or os.path.islink(path) or not os.path.isdir(path):
+                continue
+            newest = os.path.getmtime(path)
+            for base, dirs, files in os.walk(path):
+                for n in dirs + files:
+                    try:
+                        newest = max(newest, os.path.getmtime(os.path.join(base, n)))
+                    except OSError:
+                        newest = now
+            if now - newest < max_age:
+                continue
+            shutil.rmtree(path, ignore_errors=True)
+            if not os.path.exists(path):
+                removed.append(name)
+    except Exception:
+        pass
+    return removed
+
+
+def clean_old_temp_async():
+    """Au demarrage du lanceur (app.py) : clean_old_temp dans un fil a part (jamais bloquant)."""
+    threading.Thread(target=clean_old_temp, name="nettoyage_maj", daemon=True).start()
 
 
 def local_info(root):
@@ -251,7 +287,7 @@ class Updater:
             stop_fn()
         except Exception:
             pass
-        tmp = tempfile.mkdtemp(prefix="netwiimote_maj_")
+        tmp = tempfile.mkdtemp(prefix=TEMP_PREFIX)
         script = os.path.join(tmp, "update_apply.py")
         shutil.copy2(os.path.join(new_root, "update_apply.py"), script)    # le script de la NOUVELLE version, hors du lanceur
         plan = {"pid": os.getpid(), "install": self.root, "new": new_root, "expected_id": host_info["id"],
