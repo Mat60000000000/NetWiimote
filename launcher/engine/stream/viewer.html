@@ -11,6 +11,8 @@
     background: rgba(0,0,0,.65); color: #E8EAF0; font: 13px/1.4 Consolas, monospace; white-space: pre;
   }
   #info.bad { color: #F5B942; }
+  #info { pointer-events: none; }   /* toucher : un clic sur les mesures va a l'image */
+  video.touch { cursor: crosshair; touch-action: none; }
   #close, #sound {
     position: fixed; right: 8px; top: 8px; font: 14px "Segoe UI", sans-serif; padding: 6px 12px; cursor: pointer;
     background: rgba(0,0,0,.65); color: #C4CADB; border: 1px solid #3A4152; border-radius: 6px;
@@ -187,6 +189,7 @@ setInterval(async () => {
     "            doublees " + doubled.toFixed(0) + "/s   sautees " + skipped.toFixed(0) + "/s   ecran " + hz.toFixed(0) + " Hz\n" +
     "decodage " + hw + (v.decoderImplementation ? "  (" + v.decoderImplementation + ")" : "") + "\n" +
     (URL_AUDIO ? aText + "\n" : "") +
+    (TOUCH ? "toucher  clic ou glisser dans l'image = ecran tactile du GamePad\n" : "") +
     "depuis   " + ((performance.now() - startedAt) / 1000).toFixed(0) + " s",
     bad);
 }, 1000);
@@ -202,6 +205,66 @@ document.addEventListener("keydown", ev => {
   if (ev.key === "F11") { ev.preventDefault(); if (!ev.repeat) api.toggle_fullscreen(); }
   else if (ev.key === "Escape") { ev.preventDefault(); api.exit_fullscreen(); }
 });
+
+// ---- toucher de l'ecran du GamePad (21/12/2026) ----
+// Seulement si le lanceur l'a demande (fenetre GamePad de l'ami, --touch-port) ; l'agent DSU local le met dans les
+// paquets de la manette, et Cemu ne lit que l'ami qui tient le GamePad. Position = proportion de l'IMAGE DU JEU
+// (0 a 1), donc a toute taille de fenetre : on retire les bandes noires de cette fenetre (image entiere, proportions
+// gardees) puis celles de la fenetre GamePad de Cemu chez l'hote (image du jeu 854x480, proportions gardees).
+const TOUCH = "__TOUCH__" === "1";
+const GAME_W = 854, GAME_H = 480;
+function touchPoint(px, py, rect, vw, vh, clamp) {
+  if (!vw || !vh || !rect.width || !rect.height) return null;
+  const s = Math.min(rect.width / vw, rect.height / vh);           // image video dans la fenetre
+  const dw = vw * s, dh = vh * s;
+  const dx = rect.left + (rect.width - dw) / 2, dy = rect.top + (rect.height - dh) / 2;
+  const g = Math.min(dw / GAME_W, dh / GAME_H);                    // image du jeu dans l'image video
+  const gw = GAME_W * g, gh = GAME_H * g;
+  const gx = dx + (dw - gw) / 2, gy = dy + (dh - gh) / 2;
+  const u = (px - gx) / gw, v = (py - gy) / gh;
+  const m = 0.01;                                                  // arrondis (854x480 n'est pas tout a fait 16:9)
+  if (!clamp && (u < -m || u > 1 + m || v < -m || v > 1 + m)) return null;  // appui dans une bande noire : ignore
+  return [Math.min(1, Math.max(0, u)), Math.min(1, Math.max(0, v))];
+}
+if (TOUCH) {
+  video.classList.add("touch");
+  const tSession = (Math.random() * 0xFFFFFFFF) >>> 0;
+  let tSeq = 0, tDown = false, tLast = null, tFrame = false, tKeep = null, tId = null;
+  const tSend = (down, p) => {
+    const api = window.pywebview && window.pywebview.api;
+    if (!api || !api.touch || !p) return;
+    tSeq++;
+    api.touch(tSession, tSeq, down, p[0], p[1]);
+  };
+  const tAt = (ev, clamp) => touchPoint(ev.clientX, ev.clientY, video.getBoundingClientRect(), video.videoWidth,
+                                        video.videoHeight, clamp);
+  const tRelease = () => {
+    if (!tDown) return;
+    tDown = false;
+    clearInterval(tKeep); tKeep = null;
+    tSend(false, tLast);
+  };
+  video.addEventListener("pointerdown", ev => {
+    if (ev.button !== 0 || tDown) return;
+    const p = tAt(ev, false);
+    if (!p) return;
+    tDown = true; tLast = p; tId = ev.pointerId;
+    try { video.setPointerCapture(ev.pointerId); } catch (e) {}
+    tSend(true, p);
+    tKeep = setInterval(() => { if (tDown) tSend(true, tLast); }, 250);   // appui tenu sans bouger
+  });
+  video.addEventListener("pointermove", ev => {
+    if (!tDown || ev.pointerId !== tId) return;
+    tLast = tAt(ev, true) || tLast;
+    if (tFrame) return;                                            // au plus un envoi par image affichee
+    tFrame = true;
+    requestAnimationFrame(() => { tFrame = false; if (tDown) tSend(true, tLast); });
+  });
+  for (const name of ["pointerup", "pointercancel", "lostpointercapture"])
+    video.addEventListener(name, ev => { if (ev.pointerId === tId) tRelease(); });
+  window.addEventListener("blur", tRelease);
+  video.addEventListener("contextmenu", ev => ev.preventDefault());
+}
 
 document.getElementById("close").addEventListener("click", () => {
   if (window.pywebview && window.pywebview.api) window.pywebview.api.close();

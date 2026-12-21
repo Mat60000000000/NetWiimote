@@ -41,6 +41,16 @@ AUTOPLAY_ARGS = "--autoplay-policy=no-user-gesture-required"
 # fantome quelques secondes
 SESSIONS = set()
 SESSIONS_LOCK = threading.Lock()
+# toucher de l'ecran du GamePad (21/12/2026) : message local vers dsu_agent.py (meme format que
+# dsu_agent.touch_message) ; seulement avec --touch-port (fenetre GamePad de l'ami), jamais vers le reseau
+TOUCH_MAGIC = b"NWT1"
+
+
+def touch_message(session, seq, down, x, y):
+    import struct
+    q = lambda v: int(round(max(0.0, min(1.0, float(v))) * 65535))
+    return TOUCH_MAGIC + struct.pack("<IIBHH", int(session) & 0xFFFFFFFF, int(seq) & 0xFFFFFFFF, 1 if down else 0,
+                                     q(x), q(y))
 
 
 def close_sessions():
@@ -153,6 +163,22 @@ class Api:
         self._sound_file = None # son coupe/actif, partage avec le lanceur ami (--sound-file)
         self._muted = False     # sans fichier : en memoire seulement
         self._lock = threading.Lock()
+        self._touch_port = None # --touch-port : toucher de l'ecran du GamePad vers l'agent DSU (127.0.0.1)
+        self._touch_sock = None
+
+    def touch(self, session, seq, down, x, y):
+        """Appui / glisser / relache dans l'image (x, y = proportion de l'image du jeu, 0 a 1) : vers l'agent DSU
+        local, qui le met dans les paquets de la manette. Rien sans --touch-port ; jamais d'exception."""
+        if not self._touch_port:
+            return False
+        try:
+            if self._touch_sock is None:
+                import socket
+                self._touch_sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            self._touch_sock.sendto(touch_message(session, seq, down, x, y), ("127.0.0.1", self._touch_port))
+            return True
+        except Exception:
+            return False
 
     def report(self, stats):
         """Stats de la page, chaque seconde ; ecrites seulement avec --stats-file (tests)."""
@@ -232,6 +258,8 @@ def main():
     ap.add_argument("--audio-path", default=None, help="flux du son (ex. gamepad_son) ; sans : image seule")
     ap.add_argument("--sound-file", default=None, help="fichier son coupe/actif partage avec le lanceur ami")
     ap.add_argument("--title", default=None, help="titre de la fenetre")
+    ap.add_argument("--touch-port", type=int, default=0,
+                    help="toucher de l'ecran du GamePad : port local de dsu_agent.py (0 = sans toucher)")
     ap.add_argument("--quit-on-stdin", action="store_true",
                     help="se fermer proprement quand le programme qui nous a lance ecrit 'q' ou se ferme (lanceur)")
     a = ap.parse_args()
@@ -253,7 +281,8 @@ def main():
         upstreams["/whep-son"] = "http://%s:%d/%s/whep" % (a.host, a.port, a.audio_path)
     with open(os.path.join(HERE, "viewer.html"), encoding="utf-8") as f:
         html = (f.read().replace("__WHEP_URL__", "/whep").replace("__TARGET__", upstream)
-                .replace("__AUDIO_URL__", "/whep-son" if a.audio_path else "").encode("utf-8"))
+                .replace("__AUDIO_URL__", "/whep-son" if a.audio_path else "")
+                .replace("__TOUCH__", "1" if a.touch_port else "").encode("utf-8"))
     srv, local = start_server(html, upstreams)
     print("serveur local :", local, " (relais WHEP /whep ->", upstream + ")")
     if buffer_ms and not a.smooth:
@@ -273,6 +302,7 @@ def main():
     api = Api()
     api._stats_file = a.stats_file
     api._sound_file = a.sound_file
+    api._touch_port = a.touch_port or None
     kw = dict(title=a.title or ("Flux GamePad - " + upstream), url=local, js_api=api, background_color="#000000")
     api._title = kw["title"]
     if not a.windowed:

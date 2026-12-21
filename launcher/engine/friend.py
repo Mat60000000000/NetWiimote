@@ -51,7 +51,7 @@ from . import discord_rpc, discord_invite
 
 SLOT_WAIT = 5.0          # beta : attente du numero de pont propose par l'hote, puis ancienne methode (premier numero, +1)
 FULL_TEXT = "Partie pleine : plus de place Wiimote"
-from .stream.watch import ScreenWindow
+from .stream.watch import ScreenWindow, TOUCH_PORT
 from .stream import sound_state
 
 LAUNCHER_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -1849,7 +1849,8 @@ class Friend:
         self._progress_set("lancement de l'agent DSU...")
         watch = AgentWatch()
         try:
-            proc = Proc(cmd + ["-u", os.path.join(self._dir, "dsu_agent.py"), "--host", "%s:%d" % (host, AGENT_PORT)],
+            proc = Proc(cmd + ["-u", os.path.join(self._dir, "dsu_agent.py"), "--host", "%s:%d" % (host, AGENT_PORT),
+                               "--touch-port", str(TOUCH_PORT)],       # 21/12 : ecran tactile du GamePad
                         self._dir, watch.on_line, journal=self._journal("agent_dsu"))
         except OSError as e:
             steam["agent_error"] = "agent DSU impossible a lancer : %s" % e

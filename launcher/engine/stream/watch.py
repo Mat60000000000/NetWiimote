@@ -16,6 +16,7 @@ from .proc import Managed
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SMOOTH_MS = 20                         # option Fluide : environ une image a 60 i/s
+TOUCH_PORT = 26771                     # toucher de l'ecran du GamePad -> dsu_agent.py (127.0.0.1 ; meme valeur que lui)
 
 
 class ScreenWindow:
@@ -40,6 +41,8 @@ class ScreenWindow:
                 cmd += ["--sound-file", sound_file]
         if smooth:                     # option Fluide : reserve d'une image (lisse les arrivees irregulieres)
             cmd += ["--buffer-ms", str(SMOOTH_MS)]
+        if self.screen_id == "gamepad":  # 21/12 : clic / glisser dans l'image = ecran tactile du GamePad
+            cmd += ["--touch-port", str(TOUCH_PORT)]
         if display and display > 0:
             cmd += ["--screen", str(display - 1)]
         else:
