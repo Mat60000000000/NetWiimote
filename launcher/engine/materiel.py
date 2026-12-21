@@ -17,7 +17,7 @@ from . import settings
 
 FILE = "materiel.json"
 # ordre des cartes de la page ; la Wiimote Plus blanche et la noire sont UNE seule carte (cochees ensemble)
-ITEMS = ("wii", "wiiplus", "switchpro", "ds4", "dualsense", "switch2", "deck", "steam2",
+ITEMS = ("wii", "wiiplus", "switchpro", "ds4", "dualsense", "switch2", "deck", "steam2", "xbox",
          "nunchuk", "motionplus", "ir", "dolphin")
 BLUETOOTH = ("oui", "non", "inconnu")
 DEFAULT_BT = "inconnu"                 # « Je ne sais pas » choisi au depart

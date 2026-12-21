@@ -48,6 +48,7 @@ from .roles import RolesClient, PORT as ROLES_PORT
 from . import profile as beta_profile
 from .profile_net import ProfileSync
 from . import discord_rpc, discord_invite
+from . import xinput
 
 SLOT_WAIT = 5.0          # beta : attente du numero de pont propose par l'hote, puis ancienne methode (premier numero, +1)
 FULL_TEXT = "Partie pleine : plus de place Wiimote"
@@ -58,6 +59,7 @@ LAUNCHER_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 AGENT_PORT = 26770
 BRIDGE_PORT = 26790
 DSU_PORT = 26760
+XBOX_PORT = xinput.PORT  # 21/12 : manettes Xbox (XInput) servies en DSU par le lanceur, 127.0.0.1 seulement
 SC2DSU_WAIT = 6.0
 NO_WINDOW = 0x08000000 if os.name == "nt" else 0
 NEW_CONSOLE = 0x00000010 if os.name == "nt" else 0
@@ -272,6 +274,7 @@ class BridgeWatch:
 
     def __init__(self, slot, interface):
         self.slot, self.interface = slot, interface
+        self.slot_file = None                   # 21/12 : --slot-file du pont (deplacement par l'hote)
         self.started = time.monotonic()
         self.opened_at = None
         self.lost_at = None
@@ -434,6 +437,26 @@ def running_images():
     return names
 
 
+def write_slot_file(path, slot):
+    """21/12 : numero de pont pour --slot-file (ecrit d'un coup). True si ecrit."""
+    try:
+        tmp = path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            f.write(str(int(slot)))
+        os.replace(tmp, path)
+        return True
+    except (OSError, ValueError, TypeError):
+        return False
+
+
+def remove_quiet(path):
+    if path:
+        try:
+            os.remove(path)
+        except OSError:
+            pass
+
+
 def query_dsu_pads(port=DSU_PORT, timeout=0.4):
     """Demande a sc2dsu l'etat de ses manettes 0..3. Renvoie {numero: etat} (2 = connectee) ; {} si pas de reponse."""
     payload = struct.pack("<I", 0x100001) + struct.pack("<i", 4) + bytes([0, 1, 2, 3])
@@ -460,8 +483,12 @@ def query_dsu_pads(port=DSU_PORT, timeout=0.4):
 class Friend:
     def __init__(self, launcher_dir=LAUNCHER_DIR, config_dir=settings.CONFIG_DIR,
                  python_cmd=None, sc2dsu_cmd=None, sc2dsu_running=None, sc2dsu_wait=SC2DSU_WAIT, dsu_port=DSU_PORT,
-                 discord_reg=None, discord_opener=None):
+                 discord_reg=None, discord_opener=None, xbox_count=None, xbox_port=XBOX_PORT, xbox_reader=None):
         self._dir = launcher_dir
+        self._xbox_count_fn = xbox_count                # tests : fonction () -> nombre de manettes Xbox branchees
+        self._xbox_port = xbox_port
+        self._xbox_reader = xbox_reader                 # tests : faux lecteur XInput (engine/xinput.Reader)
+        self._xbox = None                               # 21/12 : serveur DSU des manettes Xbox (xinput.LocalServer)
         self._config_dir = config_dir
         self._python_forced = python_cmd                # tests : commande Python imposee
         self._sc2dsu_cmd = sc2dsu_cmd                   # tests : commande sc2dsu imposee (liste)
@@ -498,6 +525,8 @@ class Friend:
         # beta « Liberer » (bouton de l'hote) : pont -> {"slot", "interface", "label", "time"} ; interfaces laissees par la
         # recherche auto ; jetons « la prochaine Wiimote trouvee est laissee » (fin, monotonic). Remis a zero : Quitter / Rejoindre
         self._released = {}
+        self._moves_done = []                           # 21/12 : ordres « deplacer » deja appliques (id)
+        self._move_ack = {}                             # 21/12 : {"moved": id} ou {"move_no": id} : dit a l'hote
         self._released_ifaces = set()
         self._release_next = []
         self._repair = {"busy": False, "level": None, "text": None, "time": None}   # bouton « Reparer la Dolphin Bar »
@@ -550,9 +579,10 @@ class Friend:
             pads, sc2_up = self._pads, self._sc2dsu_up
             bridge_errors = list(self._bridge_errors)
         st = {"enabled": False, "sc2dsu": {"level": "off", "text": "pas utilise"},
-              "pad": {"level": "off", "text": "-"}, "agent": {"level": "off", "text": "-"}}
+              "pad": {"level": "off", "text": "-"}, "agent": {"level": "off", "text": "-"}, "xbox": False}
         if steam is not None and steam.get("enabled"):
             st["enabled"] = True
+            st["xbox"] = steam.get("source") == "xbox"
             st["sc2dsu"] = self._sc2dsu_status(steam, sc2_up)
             st["pad"] = self._pad_status(steam, pads, sc2_up)
             st["agent"] = agent[1].status(agent[0]) if agent else (
@@ -732,6 +762,7 @@ class Friend:
                     words.append("%d:%s" % (w.slot, "perdue" if kind in ("lost", "searching", "dead") else "ok"))
                 if words:
                     extra["wm"] = ",".join(words)
+            extra = dict(extra, move="1", **self._move_ack)   # 21/12 : l'hote peut deplacer mes Wiimotes (+ dernier ordre)
             return self._settings.get("pseudo", ""), slots, steam, self._session_code(), want, extra
 
     def _beta_on(self):
@@ -760,6 +791,11 @@ class Friend:
         if kind and self._beta_on():
             self._removed_by_host(kind)              # beta : retire par l'hote -> tout s'arrete
             return
+        if answer and isinstance(answer.get("move"), dict):
+            try:                                     # 21/12 : l'hote deplace une de mes Wiimotes (avec ou sans beta)
+                self._move_by_host(answer["move"])
+            except Exception:
+                pass
         if answer and isinstance(answer.get("release"), list) and self._beta_on():
             try:                                     # beta : l'hote a clique « Liberer » sous une de mes Wiimotes
                 self._release_by_host(answer["release"], answer.get("players"))
@@ -877,8 +913,9 @@ class Friend:
         exe = self._sc2dsu_cmd[0] if self._sc2dsu_cmd else find_sc2dsu()
         images = running_images()
         steam_open = "steam.exe" in images
+        xbox = self._xbox_n()                 # 21/12 : manettes Xbox (XInput) : jamais rouge (ligne ajoutee a la fin)
         if not exe:      # sert seulement avec une Steam Controller : jamais rouge
-            out.append(nettest.line("warn" if use else "info", "sc2dsu", "pas installe (sert seulement avec une Steam "
+            out.append(nettest.line("warn" if use and not xbox else "info", "sc2dsu", "pas installe (sert seulement avec une Steam "
                                     "Controller)", "relance le setup NetWiimote et coche « sc2dsu »"))
         else:
             running = self._sc2dsu_running()
@@ -901,6 +938,9 @@ class Friend:
                 out.append(nettest.line("warn", "sc2dsu", "ouvert mais ne repond pas",
                                         "ferme sc2dsu, puis clique sur Quitter et sur Rejoindre" if self._test_joined()
                                         else "ferme sc2dsu, puis clique sur Rejoindre"))
+        out.append(nettest.line("ok" if xbox else "info", "Manette Xbox",
+                                ("%d branchee(s) : elle sert pour le GamePad si tu n'as pas de Steam Controller" % xbox)
+                                if xbox else "aucune manette Xbox branchee (sert seulement si tu en as une)"))
         out.append(nettest.line("info", "Steam", "ouvert" if steam_open else "ferme"))
         return out
 
@@ -1293,6 +1333,51 @@ class Friend:
                 pass
             threading.Thread(target=proc.stop, daemon=True).start()
 
+    def _move_by_host(self, order):
+        """21/12 : l'hote deplace mes Wiimotes : {"id": texte, "pairs": [[pont actuel, nouveau pont], ...]}. Chaque pont
+        change de numero SANS etre relance (fichier --slot-file : la Wiimote reste ouverte). Applique une seule fois par
+        id. Refuse en entier (rien ne change) si un pont n'est pas a moi, si deux ponts finiraient sur le meme numero, ou
+        si un pont n'a pas de --slot-file (pont lance autrement). Cemu n'est jamais touche : chaque place garde son
+        profil « NetWiimote pont N » ; Cemu laisse une place a son ancien pont 3 s, puis au nouveau (jamais deux)."""
+        mid = str(order.get("id", ""))[:40]
+        try:
+            pairs = [(int(a), int(b)) for a, b in order.get("pairs") or []]
+        except (TypeError, ValueError):
+            pairs = []
+        writes, why = [], None
+        with self._lock:
+            if self._phase not in ("joining", "running") or not mid or mid in self._moves_done:
+                return False
+            self._moves_done = (self._moves_done + [mid])[-20:]
+            mine = {w.slot: w for _, w in self._bridges}
+            src, dst = [a for a, _ in pairs], [b for _, b in pairs]
+            if not pairs or len(pairs) > 4:
+                why = "ordre vide"
+            elif any(a not in mine for a in src) or any(not 0 <= b <= 3 for b in dst):
+                why = "pont inconnu"
+            elif len(set(src)) != len(src) or len(set(dst)) != len(dst):
+                why = "numero en double"
+            elif len(({s for s in mine if s not in src}) | set(dst)) != len(mine):
+                why = "le nouveau numero est deja pris par une autre de mes Wiimotes"
+            elif any(not getattr(mine[a], "slot_file", None) for a in src):
+                why = "pont lance sans --slot-file"
+            else:
+                for a, b in pairs:
+                    w = mine[a]
+                    w.slot = b                       # annonce a l'hote au prochain echange (1 s)
+                    writes.append((w.slot_file, a, b))
+        if why:
+            with self._lock:
+                self._move_ack = {"move_no": mid}
+            journaux.trace("ami : deplacement demande par l'hote refuse (%s) : rien n'a change" % why)
+            return False
+        for path, a, b in writes:
+            write_slot_file(path, b)
+            journaux.trace("ami : pont %d -> pont %d (deplace par l'hote, Wiimote gardee)" % (a, b))
+        with self._lock:
+            self._move_ack = {"moved": mid}             # annonce avec les nouveaux numeros (meme echange)
+        return True
+
     def _skip_released(self, new):
         """Recherche auto : enleve les Wiimotes liberees par l'hote, puis (jeton de 30 s) la prochaine Wiimote nouvelle."""
         now = time.monotonic()
@@ -1573,7 +1658,7 @@ class Friend:
                 msg = "Cherche ta Wiimote... appuie sur un bouton pour la reveiller"
             self._search["message"] = msg
 
-    def _bridge_args(self, cmd, host, slot, iface):
+    def _bridge_args(self, cmd, host, slot, iface, slot_file=None):
         args = cmd + ["-u", os.path.join(self._dir, "wiimote_bridge.py"), "--host", "%s:%d" % (host, BRIDGE_PORT),
                       "--slot", str(slot), "--verbose", "--held-file", os.path.join(self._config_dir, HELD_FILE),
                       "--led-file", beta_profile.write_led_file(self._config_dir),   # beta : voyant de la place
@@ -1582,6 +1667,8 @@ class Friend:
                           slot, os.urandom(4).hex()))]
         if iface is not None:
             args += ["--interface", str(iface)]
+        if slot_file and write_slot_file(slot_file, slot):   # 21/12 : l'hote peut deplacer la Wiimote (numero de pont)
+            args += ["--slot-file", slot_file]
         return args
 
     def _host_slots(self, n):
@@ -1625,8 +1712,9 @@ class Friend:
 
     def _start_bridge(self, cmd, host, slot, iface):
         watch = BridgeWatch(slot, iface)
+        watch.slot_file = os.path.join(tempfile.gettempdir(), "netwiimote_pont_numero_%s.txt" % os.urandom(4).hex())
         try:
-            proc = Proc(self._bridge_args(cmd, host, slot, iface), self._dir, watch.on_line,
+            proc = Proc(self._bridge_args(cmd, host, slot, iface, watch.slot_file), self._dir, watch.on_line,
                         journal=self._journal("pont_%d" % slot))     # etape 15 bis
         except OSError as e:
             with self._lock:
@@ -1731,7 +1819,7 @@ class Friend:
         for i, w in todo:
             procs.cleanup(self._dir, keep=live + list(procs._running), slot=w.slot)   # orphelin de ce pont
             try:
-                proc = Proc(self._bridge_args(cmd, host, w.slot, w.interface), self._dir, w.on_line,
+                proc = Proc(self._bridge_args(cmd, host, w.slot, w.interface, w.slot_file), self._dir, w.on_line,
                                 journal=self._journal("pont_%d" % w.slot))
             except OSError:
                 with self._lock:
@@ -1775,9 +1863,9 @@ class Friend:
                     self._bridge_errors = [{"slot": None, "interface": None, "level": "error", "text": hid["message"],
                                             "warning": None, "sent": 0, "recv": 0}]
                 wiimotes = []
-        # ---- Steam Controller : sc2dsu, 6 s, puis dsu_agent.py
+        # ---- Steam Controller : sc2dsu, 6 s, puis dsu_agent.py (21/12 : ou manette Xbox, voir _start_pad_source)
         if use_steam and not self._cancel.is_set():
-            self._start_sc2dsu()
+            self._start_pad_source()
             if not self._cancel.is_set():
                 self._start_agent(cmd, host)
         # ---- Wiimotes : un pont par Wiimote
@@ -1809,6 +1897,66 @@ class Friend:
                 self._reply({"ok": False, "message": "lance en partie : lis les messages en orange"})
             else:
                 self._reply({"ok": True, "message": "tout est lance : regarde les voyants"})
+
+    def _xbox_n(self):
+        """Nombre de manettes Xbox branchees (XInput). Jamais d'exception."""
+        try:
+            return int(self._xbox_count_fn() if self._xbox_count_fn else xinput.count_connected())
+        except Exception:
+            return 0
+
+    def _start_pad_source(self):
+        """21/12 : manette du GamePad = Steam Controller (sc2dsu, EXACTEMENT comme avant) ou manette Xbox (XInput).
+        La Xbox n'est prise que si une manette Xbox est branchee ET que sc2dsu ne sert aucune manette :
+          - sc2dsu deja ouvert avant le lanceur (ou un autre serveur DSU sur 26760) : toujours comme avant ;
+          - sc2dsu lance par le lanceur : apres ses 6 s, s'il voit une manette -> comme avant ; sinon et Xbox -> Xbox ;
+          - sc2dsu pas installe : Xbox tout de suite si elle est branchee (sinon le message d'avant)."""
+        steam = self._steam
+        installed = bool(self._sc2dsu_cmd or find_sc2dsu())
+        if not installed and not self._sc2dsu_running() and self._xbox_n() > 0:
+            return self._start_xbox()
+        self._start_sc2dsu()
+        if self._cancel.is_set():
+            return
+        state = steam.get("sc2dsu_state")
+        if state not in ("ours", "missing"):
+            return                                      # sc2dsu ouvert par l'ami lui-meme : rien ne change
+        if state == "ours" and any(s == 2 for s in query_dsu_pads(self._dsu_port).values()):
+            return                                      # Steam Controller vue : comme avant
+        if self._xbox_n() <= 0:
+            return                                      # pas de Xbox : comme avant (message sc2dsu, agent sur 26760)
+        if state == "ours":
+            self._stop_our_sc2dsu()                     # lance pour rien : arrete (il ne sert aucune manette)
+        self._start_xbox()
+
+    def _start_xbox(self):
+        steam = self._steam
+        srv = xinput.LocalServer(self._xbox_port, reader=self._xbox_reader,
+                                 log=lambda t: journaux.trace("ami : %s" % t))
+        r = srv.start()
+        with self._lock:
+            if r["ok"]:
+                self._xbox = srv
+            steam.update({"source": "xbox", "sc2dsu_state": "xbox", "sc2dsu_error": None, "agent_error": None,
+                          "xbox_shared": not r["ok"]})   # port pris : un autre lanceur de ce PC sert deja les Xbox
+        self._progress_set("manette Xbox : lue par le lanceur (XInput)")
+        journaux.trace("ami : manette du GamePad = manette Xbox (%s)" % r["message"])
+
+    def _stop_our_sc2dsu(self):
+        """Arrete sc2dsu seulement s'il a ete lance par le lanceur."""
+        with self._lock:
+            sc2, self._sc2dsu_proc = self._sc2dsu_proc, None
+        if sc2 is None:
+            return
+        sc2.stop()
+        if self._sc2dsu_cmd is None:                       # au cas ou sc2dsu aurait relance un autre processus
+            exe = find_sc2dsu()
+            if exe and self._sc2dsu_running():
+                try:
+                    subprocess.run(["taskkill", "/IM", image_name(exe), "/T", "/F"], capture_output=True,
+                                   creationflags=NO_WINDOW, timeout=5)
+                except (OSError, subprocess.SubprocessError):
+                    pass
 
     def _start_sc2dsu(self):
         steam = self._steam
@@ -1849,8 +1997,9 @@ class Friend:
         self._progress_set("lancement de l'agent DSU...")
         watch = AgentWatch()
         try:
+            target = ["--target", "127.0.0.1:%d" % self._xbox_port] if steam.get("source") == "xbox" else []
             proc = Proc(cmd + ["-u", os.path.join(self._dir, "dsu_agent.py"), "--host", "%s:%d" % (host, AGENT_PORT),
-                               "--touch-port", str(TOUCH_PORT)],       # 21/12 : ecran tactile du GamePad
+                               "--touch-port", str(TOUCH_PORT)] + target,   # 21/12 : ecran tactile ; manette Xbox
                         self._dir, watch.on_line, journal=self._journal("agent_dsu"))
         except OSError as e:
             steam["agent_error"] = "agent DSU impossible a lancer : %s" % e
@@ -1872,12 +2021,21 @@ class Friend:
             return {"level": "error", "text": steam.get("sc2dsu_error")}
         if state is None:
             return {"level": "wait", "text": "demarrage..."}
+        if state == "xbox":
+            return {"level": "ok", "text": "pas utilise : manette Xbox, lue par le lanceur (XInput)"}
         who = "lance par le lanceur" if state == "ours" else "deja lance avant (je ne le fermerai pas)"
         if up is False:
             return {"level": "error", "text": "sc2dsu ne tourne plus (%s)" % who}
         return {"level": "ok", "text": "lance, %s" % who}
 
     def _pad_status(self, steam, pads, up):
+        if steam.get("source") == "xbox":                   # 21/12 : manette Xbox (debranchee / rebranchee : suivi)
+            if pads is None:
+                return {"level": "wait", "text": "verification..."}
+            connected = sorted(n for n, s in pads.items() if s == 2)
+            if connected:
+                return {"level": "ok", "text": "manette Xbox branchee (DSU %s)" % ", ".join(str(n) for n in connected)}
+            return {"level": "wait", "text": "aucune manette Xbox branchee : rebranche-la (USB) ou rallume-la (Bluetooth)"}
         if steam.get("sc2dsu_state") in (None, "missing") or up is False:
             return {"level": "off", "text": "-"}
         if pads is None:
@@ -1905,13 +2063,15 @@ class Friend:
             self._released, self._released_ifaces, self._release_next = {}, set(), []   # Quitter : tout a zero
             self._bridge_launch = None
             agent, self._agent = self._agent, None
-            sc2, self._sc2dsu_proc = self._sc2dsu_proc, None
+            xbox, self._xbox = self._xbox, None
         for p, _ in bridges:                               # 14/12 : tous les ponts remettent leur Wiimote au repos
             ask = getattr(p, "ask_stop", None)            # en meme temps (au plus STOP_POLITE s en tout)
             if ask:
                 ask()
         for p, _ in bridges:
             p.stop()
+        for _, w in bridges:                               # 21/12 : fichiers --slot-file (dans %TEMP%)
+            remove_quiet(getattr(w, "slot_file", None))
         procs.kill_tracked()                               # recherche des Wiimotes en cours
         try:
             procs.cleanup(self._dir)                       # et tout pont / recherche de ce lanceur encore en vie
@@ -1919,16 +2079,9 @@ class Friend:
             pass
         if agent:
             agent[0].stop()
-        if sc2 is not None:                                # seulement s'il a ete lance par nous
-            sc2.stop()
-            if self._sc2dsu_cmd is None:                   # au cas ou sc2dsu aurait relance un autre processus
-                exe = find_sc2dsu()
-                if exe and self._sc2dsu_running():
-                    try:
-                        subprocess.run(["taskkill", "/IM", image_name(exe), "/T", "/F"], capture_output=True,
-                                       creationflags=NO_WINDOW, timeout=5)
-                    except (OSError, subprocess.SubprocessError):
-                        pass
+        if xbox is not None:                               # 21/12 : serveur des manettes Xbox (fil du lanceur)
+            xbox.stop()
+        self._stop_our_sc2dsu()                            # seulement s'il a ete lance par nous
         with self._lock:
             self._phase = "idle"
             self._progress = ""
@@ -1953,6 +2106,10 @@ class Friend:
                 pads = query_dsu_pads(self._dsu_port) if up else {}
                 with self._lock:
                     self._sc2dsu_up, self._pads = up, pads
+            elif active and steam and steam.get("enabled") and steam.get("sc2dsu_state") == "xbox":
+                pads = query_dsu_pads(self._xbox_port)     # 21/12 : manettes Xbox (meme question que pour sc2dsu)
+                with self._lock:
+                    self._sc2dsu_up, self._pads = True, pads
             if active:
                 self._restart_dead_bridges()
                 self._write_held()

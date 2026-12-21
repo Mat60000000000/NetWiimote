@@ -25,6 +25,8 @@ import threading
 import time
 import zlib
 
+XBOX_MAC = b"NWXB"       # 21/12 : manette Xbox de l'ami (engine/xinput.py, adresse DSU 4E:57:58:42:00:N)
+
 HELLO, DATA, TEST = b"\x00", b"\x01", b"\x02"
 TEST_MAX = 400    # paquets de test comptes au plus par identifiant (au dela : ni renvoyes ni comptes)
 MSG_INFO, MSG_DATA = 0x100001, 0x100002
@@ -34,6 +36,13 @@ LOST = 10.0       # actif muet depuis 10 s : son PC peut reprendre la place (age
 FORGET = 30.0     # agent oublie (plus affiche)
 SILENT = 1.5      # actif sans donnees manette depuis 1,5 s : Cemu recoit l'etat neutre
 NEUTRAL_REPEAT = 1.0
+
+
+def pad_kind(data):
+    """Message d'un agent -> "xbox" (paquet de donnees d'une manette Xbox), "dsu" (autre manette), None (autre)."""
+    if len(data) < 33 or data[:1] != DATA or data[1:5] != b"DSUS" or struct.unpack_from("<I", data, 17)[0] != MSG_DATA:
+        return None
+    return "xbox" if data[25:29] == XBOX_MAC else "dsu"
 
 
 def parse_addr(a):
@@ -128,6 +137,7 @@ class DsuRelay:
         self._had_agent = False                # un ami a deja eu le GamePad : plus de prise automatique par un autre
         self._agent_seen = 0.0
         self._agents = {}                      # tous les agents admis : adresse -> dernier paquet
+        self._kinds = {}                       # 21/12 : adresse -> "xbox" (manette Xbox) ou "dsu" (autre manette DSU)
         self._cemu = None
         self._cemu_seen = 0.0
         self._n_down = 0
@@ -258,7 +268,10 @@ class DsuRelay:
             if self._agent is not None and now - self._agents.get(self._agent, 0.0) > FORGET:
                 del self._agents[self._agent]    # l'actif est parti depuis 30 s : retire (l'etat neutre est deja envoye)
                 self._agent = None
-            agents = [{"addr": "%s:%d" % a, "ip": a[0], "alive": now - seen < ALIVE, "active": a == self._agent}
+            for a in [a for a in self._kinds if a not in self._agents]:
+                del self._kinds[a]
+            agents = [{"addr": "%s:%d" % a, "ip": a[0], "alive": now - seen < ALIVE, "active": a == self._agent,
+                       "kind": self._kinds.get(a)}
                       for a, seen in sorted(self._agents.items())]
             return {
                 "running": self._running,
@@ -269,6 +282,7 @@ class DsuRelay:
                 "friend_slot": self.friend,
                 "agent": "%s:%d" % self._agent if self._agent else None,
                 "agent_alive": self._agent is not None and now - self._agent_seen < ALIVE,
+                "agent_kind": self._kinds.get(self._agent) if self._agent else None,     # 21/12 : "xbox", "dsu", None
                 "cemu": "%s:%d" % self._cemu if self._cemu else None,
                 "cemu_alive": self._cemu is not None and now - self._cemu_seen < ALIVE,
                 "packets_to_cemu": self._n_down,
@@ -330,8 +344,11 @@ class DsuRelay:
             with self._lock:
                 self._not_admitted = (addr, now)
             return
+        kind = pad_kind(data)
         with self._lock:
             self._agents[addr] = now
+            if kind:
+                self._kinds[addr] = kind
             if self._takes_over(addr, now):
                 self._agent, self._had_agent = addr, True   # tout premier ami, ou meme PC relance
                 self._seen_slots = set()         # (l'etat neutre a deja ete envoye pendant le silence de l'ancien)

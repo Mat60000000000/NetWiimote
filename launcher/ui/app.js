@@ -255,11 +255,12 @@ function firewallCleanup() {
 let localOurs = false, localRunning = false;
 function renderLocal(l) {
   if (!l) return;
-  localOurs = !!l.ours; localRunning = !!l.running;
+  localOurs = !!l.ours; localRunning = l.sc2dsu_up !== undefined ? !!l.sc2dsu_up : !!l.running;   // sc2dsu ouvert
   const lv = { ok: "green", wait: "yellow", error: "red", off: "gray" };
   dot("local-sc2-dot", lv[l.sc2dsu.level]); $("local-sc2-text").textContent = l.sc2dsu.text;
   $("local-sc2-text").className = l.sc2dsu.level === "error" ? "error" : "";
   dot("local-pad-dot", lv[l.pad.level]); $("local-pad-text").textContent = l.pad.text;
+  if (l.xbox && $("local-xbox-text")) { dot("local-xbox-dot", lv[l.xbox.level]); $("local-xbox-text").textContent = l.xbox.text; }
   $("local-btn").textContent = localOurs ? "Arrêter sc2dsu" : "Démarrer sc2dsu";
   $("local-btn").disabled = localRunning && !localOurs;      // lance a la main : on ne le ferme pas
   $("local-take-btn").disabled = !(l.pads && l.pads.length);

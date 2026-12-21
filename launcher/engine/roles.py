@@ -162,6 +162,9 @@ class RolesServer:
         self.pad_states = None
         # beta « Liberer » une Wiimote : release_fn(ip) -> [ponts a liberer pour cet ami] (engine/core.py) ; None = rien
         self.release_fn = None
+        # 21/12 : deplacer les Wiimotes d'un ami sans toucher a Cemu : move_fn(ip) -> {"id", "pairs": [[de, vers]]} ou None.
+        # Seulement pour un lanceur ami qui annonce « move=1 » (les anciens ne recoivent jamais « move »)
+        self.move_fn = None
         self._mtx_refused = {}                # ip -> moment ou MediaMTX a refuse de la laisser regarder
         self.last_local_addr = None           # beta (invitations Discord) : adresse de CE PC qu'un ami a utilisee
         self._traced = {}                     # beta : ip -> derniere ligne ecrite dans le journal (une ligne par changement)
@@ -274,11 +277,26 @@ class RolesServer:
                             answer = dict(answer, release=sorted(todo))
                     except Exception:
                         pass
+                can_move = qs.get("move", [""])[0] == "1"     # 21/12 : lanceur ami qui sait changer le numero d'un pont
+                mv = server.move_fn
+                if mv is not None and can_move:
+                    try:                       # l'hote deplace une de ses Wiimotes (numero de pont, Cemu inchange)
+                        order = mv(ip)
+                        if order:
+                            answer = dict(answer, move=order)
+                    except Exception:
+                        pass
                 with server._lock:
                     server._friends[ip] = {"name": name, "slots": slots, "dsu": dsu, "seen": time.monotonic(),
                                            "gamepad": bool((answer.get("gamepad") or {}).get("you"))}
                     if can_release:
                         server._friends[ip]["can_release"] = True
+                    if can_move:
+                        server._friends[ip]["can_move"] = True
+                        for k in ("moved", "move_no"):     # dernier ordre « deplacer » applique / refuse (id)
+                            v = qs.get(k, [""])[0][:40]
+                            if v:
+                                server._friends[ip][k] = v
                 server.trace(ip, trace_line(ip, name, code, True, slots, answer.get("slot_offer")))
                 self._send(200, answer)
 
@@ -451,7 +469,9 @@ class RolesServer:
         now = time.monotonic()
         with self._lock:
             friends = [dict({"addr": ip, "name": f["name"], "slots": f["slots"], "dsu": f["dsu"], "gamepad": f["gamepad"]},
-                            **({"can_release": True} if f.get("can_release") else {}))   # beta seulement (sinon absent)
+                            **({"can_release": True} if f.get("can_release") else {}),   # beta seulement (sinon absent)
+                            **({"can_move": True} if f.get("can_move") else {}),         # 21/12 : sait deplacer ses ponts
+                            **{k: f[k] for k in ("moved", "move_no") if f.get(k)})
                        for ip, f in sorted(self._friends.items()) if now - f["seen"] < SEEN_FOR]
             stream_refused = sorted(ip for ip, t in self._mtx_refused.items() if now - t < SEEN_FOR * 2)
         return {"running": self._srv is not None, "error": self.error, "port": self.port, "friends": friends,

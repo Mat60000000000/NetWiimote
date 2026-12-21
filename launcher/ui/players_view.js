@@ -532,7 +532,7 @@ const NWPlayers = (() => {
     return {
       bridges: (st.bridges || []).filter(b => b.slot != null).map(b => ({ slot: b.slot, kind: b.kind, iface: b.interface })),
       found: ((st.search || {}).wiimotes || []).filter(w => w.responding).map(w => w.interface),
-      dsu: steam.enabled ? { pad: (steam.pad || {}).level || "off" } : null,
+      dsu: steam.enabled ? { pad: (steam.pad || {}).level || "off", xbox: !!steam.xbox } : null,
       gpYou: !!(ans && ans.gamepad && ans.gamepad.you),
       dsuState: ans && ans.dsu ? { state: ans.dsu.state, holder: ans.dsu.holder || null } : null,
       pseudo: (st.settings || {}).pseudo || "",
@@ -551,11 +551,12 @@ const NWPlayers = (() => {
     const gp = mineP.find(p => p.place === 1) || (local && local.gpYou ? { place: 1 } : null);
     if (gp) rows.push({ pad: "gp", label: "GamePad", st: pads["1"] === "perdue" ? "perdue" : "ok", hint: "Tu pilotes le GamePad" });
     else if (local && local.dsu) {                    // ma manette DSU, pas (encore) sur le GamePad
+      const dsuLabel = local.dsu.xbox ? "Manette Xbox" : "Manette DSU";   // 21/12 : manette Xbox (XInput)
       if (local.dsuState && local.dsuState.state === "waiting")
-        rows.push({ pad: "gp", gray: true, label: "Manette DSU", st: "attente",
+        rows.push({ pad: "gp", gray: true, label: dsuLabel, st: "attente",
                     hint: local.dsuState.holder ? local.dsuState.holder + " a le GamePad" : "Le GamePad est déjà pris" });
       else if (local.dsu.pad === "ok")
-        rows.push({ pad: "gp", gray: true, label: "Manette DSU", st: "detectee", hint: "Tu ne l'utilises pas pour l'instant" });
+        rows.push({ pad: "gp", gray: true, label: dsuLabel, st: "detectee", hint: "Tu ne l'utilises pas pour l'instant" });
     }
     const wiiPlaces = mineP.filter(p => p.place >= 2);
     const used = new Set();
@@ -872,8 +873,9 @@ const NWPlayers = (() => {
     }
     closeConfirm();
     const isSwap = snap.action.fn === "swap_players";
+    const via = r && r.via;                           // 21/12 : « launcher » = ponts renumerotes, Cemu pas touche
     r = finish(r, isSwap ? swapText(snap.names, snap.action.args[0], snap.action.args[1]) : null);
-    if (r.ok && isSwap) showUndo(snap, r.message);
+    if (r.ok && isSwap) showUndo(Object.assign({}, snap, { via }), r.message);
     else if (r.ok && snap.prevGive) showUndo(snap, "tu as le GamePad (" + snap.prevGive.name + " l'a rendu)");
     else dndText((r.ok ? "Fait : " : "Pas fait : ") + r.message, r.ok ? "ok" : "error", 6000);
   }
@@ -909,7 +911,8 @@ const NWPlayers = (() => {
     let r;
     try {
       await freshState();
-      const same = keyAt(b) === snap.srcKey && keyAt(a) === snap.tgtKey;
+      const same = snap.via === "launcher" ? keyAt(b) != null       // par le lanceur : la cle reste a la place (net:N)
+                 : keyAt(b) === snap.srcKey && keyAt(a) === snap.tgtKey;
       if (!same) r = { ok: false, message: "la situation a changé depuis : rien n'a été annulé" };
       else r = await window.pywebview.api.swap_players(b, a);
     } catch (e) {

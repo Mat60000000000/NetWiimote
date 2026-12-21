@@ -387,6 +387,24 @@ class LedPlaceFile:
             return False
 
 
+class SlotFile:
+    """21/12 : --slot-file ecrit par le lanceur ami quand l'hote deplace la Wiimote : le pont change de numero SANS
+    fermer la Wiimote. Pour Cemu c'est comme un pont relance (la place suivie garde son ancien pont 3 s, puis le
+    nouveau la prend : jamais deux ponts sur une place). Fichier absent, illisible ou hors 0..3 : rien ne change."""
+    def __init__(self, path):
+        self.path = path
+
+    def read(self):
+        if not self.path:
+            return None
+        try:
+            with open(self.path, encoding="utf-8") as f:
+                n = int(f.read(8).strip())
+        except (OSError, ValueError):
+            return None
+        return n if 0 <= n <= 3 else None
+
+
 OUT_NAMES = {0x10: "vibration", 0x11: "voyants", 0x12: "mode de rapport", 0x13: "IR (horloge)", 0x14: "haut-parleur",
              0x15: "demande d'etat", 0x16: "ecriture memoire", 0x17: "lecture memoire", 0x18: "son", 0x19: "son (muet)",
              0x1A: "IR (camera)"}
@@ -542,12 +560,22 @@ def run(args, device):
     print("Bridge -> %s (slot %d). Ctrl+C pour arreter." % (args.host, args.slot))
     stop_file = getattr(args, "stop_file", None)
     stop_t = 0.0
+    slot_file = SlotFile(getattr(args, "slot_file", None))
+    slot_t = 0.0
     while True:
         now = time.monotonic()
         if stop_file and now - stop_t >= STOP_CHECK:
             stop_t = now
             if os.path.exists(stop_file):
                 raise StopAsked()
+        if slot_file.path and now - slot_t >= STOP_CHECK:        # meme rythme que --stop-file
+            slot_t = now
+            new_slot = slot_file.read()
+            if new_slot is not None and new_slot != args.slot:
+                print("%s numero de pont change : %d -> %d (deplace par l'hote ; la Wiimote reste ouverte)" % (
+                    stamp(), args.slot, new_slot))
+                args.slot = new_slot
+                last_cmd_seq = None              # ordres de Cemu pour ce numero : nouvelle numerotation
         if not connected:
             if passive_ok and (lost_once or tries >= ACTIVE_TRIES):
                 # ECOUTE PASSIVE : aucune ecriture vers la barre ; on attend qu'un rapport arrive tout seul (bouton
@@ -816,6 +844,8 @@ def main():
     ap.add_argument("--ir", action="store_true", help="(diagnostic) affiche les points infrarouges vus par la Wiimote")
     ap.add_argument("--stop-file", default=None,
                     help="(lanceur) fichier : des qu'il existe, arret propre (Wiimote remise en mode 0x30, IR coupee, voyants eteints)")
+    ap.add_argument("--slot-file", default=None,
+                    help="(lanceur) fichier : numero de pont 0..3 ; s'il change, le pont change de numero sans fermer la Wiimote")
     ap.add_argument("--simulate", action="store_true", help="(test) simule une Wiimote sans materiel")
     args = ap.parse_args()
     if args.simulate:

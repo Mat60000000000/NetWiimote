@@ -16,11 +16,13 @@ toutes les lignes, sans texte en plus (comme avant)."""
 
 WIIMOTE = ("wii", "wiiplus", "motionplus", "nunchuk", "ir", "dolphin")
 STEAM = ("steam2",)
+XBOX = ("xbox",)                 # 21/12 : ligne « Manette Xbox » du test de l'ami
 GROUPS = {"Wiimote": WIIMOTE, "Module hidapi": WIIMOTE, "Dolphin Bar ou Wiimote (sur ce PC)": WIIMOTE,
-          "sc2dsu": STEAM, "Steam Controller": STEAM, "Steam": STEAM, "sc2dsu (Steam Controller)": STEAM}
+          "sc2dsu": STEAM, "Steam Controller": STEAM, "Steam": STEAM, "sc2dsu (Steam Controller)": STEAM,
+          "Manette Xbox": XBOX}
 NAMES = {"wii": "Wiimote", "wiiplus": "Wiimote Plus", "switchpro": "Switch Pro Controller", "ds4": "DualShock 4",
          "dualsense": "DualSense", "switch2": "Switch 2 Pro Controller", "deck": "Steam Deck",
-         "steam2": "Steam Controller 2", "nunchuk": "Nunchuk", "motionplus": "MotionPlus", "ir": "barre de capteur IR",
+         "steam2": "Steam Controller 2", "xbox": "Manette Xbox", "nunchuk": "Nunchuk", "motionplus": "MotionPlus", "ir": "barre de capteur IR",
          "dolphin": "Dolphin Bar"}
 
 

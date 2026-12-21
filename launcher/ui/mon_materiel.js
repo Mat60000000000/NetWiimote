@@ -10,7 +10,7 @@ const GQ = new URLSearchParams(location.search);
 const GUIDE = GQ.get("guide") === "1";
 const GROLE = GQ.get("role") === "host" ? "host" : (GQ.get("role") === "friend" ? "friend" : null);
 const NAMES = { wiiplus: "Wiimote Plus", switchpro: "Switch Pro Controller", ds4: "DualShock 4", dualsense: "DualSense",
-  switch2: "Switch 2 Pro Controller", steam2: "Steam Controller 2 (sc2dsu)", dolphin: "Dolphin Bar" };
+  switch2: "Switch 2 Pro Controller", steam2: "Steam Controller 2 (sc2dsu)", xbox: "Manette Xbox", dolphin: "Dolphin Bar" };
 const cards = [...document.querySelectorAll(".item[data-id]")];
 const btButtons = [...document.querySelectorAll("[data-bt]")];
 let state = { possede: [], bluetooth: "inconnu", detecte: [], bt_detecte: false, reglages: [] };
@@ -107,6 +107,8 @@ async function detect() {
     let t = names.length ? "Détecté sur ce PC : " + names.join(", ") + "." : "Rien détecté sur ce PC.";
     if (r.found_bt === "oui") t += " Ton PC a le Bluetooth (une manette y est appairée).";
     if ((r.reglages || []).includes("steam2")) t += " Steam Controller 2 cochée d'après tes réglages (« Utiliser ma Steam Controller »).";
+    if ((r.possede || []).includes("xbox") && !r.found.includes("xbox"))
+      t += " Aucune manette Xbox trouvée : branche-la en USB (ou allume-la en Bluetooth), puis clique sur « Détecter à nouveau ».";
     if (r.errors && r.errors.length) t += " Détection incomplète : coche toi-même ce qui manque.";
     $("detect-text").textContent = t;
     queue = queue.then(reload);                       // apres les clics deja partis

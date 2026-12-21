@@ -91,15 +91,22 @@ def kind_label(ctype):
             "Wii U Classic Controller": "Manette Classique"}.get(ctype, ctype or "?")
 
 
-def build(controllers, relay, names, dsu_slot, friend_names=None, local_key=None):
+XBOX = "Xbox"
+
+
+def build(controllers, relay, names, dsu_slot, friend_names=None, local_key=None, local_kind=None):
     """Renvoie {"players": [...], "free_places": [...], "waiting": [...]}.
     players     emplacement avec une manette connectee
     free_places emplacement active sans manette connectee (grise ; une place Wiimote libre peut recevoir un joueur)
     waiting     ami DSU connecte au relais mais dont la manette n'est pas encore dans la partie
                 (l'ami actif du relais, cle dsu:N, puis les amis en attente, cle dsuwait:<ip>)
     friend_names  {ip: pseudo} des lanceurs des amis (canal des roles)
-    local_key     cle de la manette DSU de ce PC (Mes manettes), ex. dsu:0 ; None si aucune"""
+    local_key     cle de la manette DSU de ce PC (Mes manettes), ex. dsu:0 ; None si aucune
+    local_kind    21/12 : "xbox" si cette manette de ce PC est une manette Xbox (sinon None)
+    Manette Xbox d'un ami (relay["agent_kind"] / agents[]["kind"] == "xbox") ou de ce PC : appareil « Xbox »."""
     friend_names = friend_names or {}
+    agent_xbox = relay.get("agent_kind") == "xbox"
+    xbox_ips = {a.get("ip") for a in relay.get("agents") or [] if isinstance(a, dict) and a.get("kind") == "xbox"}
     active = relay.get("agent") if relay.get("running") else None
     active_name = friend_names.get(active.rsplit(":", 1)[0]) if active else None
     players, free, waiting = [], [], []
@@ -124,18 +131,24 @@ def build(controllers, relay, names, dsu_slot, friend_names=None, local_key=None
         device = device_label(dev)
         if host_pad and ctype == "Wii U Pro Controller":
             device = "Pro Controller (manette de ce PC)"
+        elif key == local_key and local_kind == "xbox":
+            device = "Xbox (manette de ce PC)"
+        elif key == "dsu:%d" % dsu_slot and key != local_key and agent_xbox:
+            device = XBOX                         # la manette Xbox de l'ami actif du relais
         players.append(dict(base, key=key, name=name, default_name=default,
                             device=device, motion=dev["motion"],
                             can_get_gamepad=False, host_pad=host_pad))
     friend_key = "dsu:%d" % dsu_slot
     if relay.get("running") and relay.get("agent_alive") and friend_key not in used_keys:
-        waiting.append({"key": friend_key, "name": active_name or names.get(friend_key, ""), "default_name": "Ami (manette DSU)",
-                        "device": "manette DSU %d" % dsu_slot, "can_get_gamepad": True})
+        waiting.append({"key": friend_key, "name": active_name or names.get(friend_key, ""),
+                        "default_name": "Ami (manette Xbox)" if agent_xbox else "Ami (manette DSU)",
+                        "device": XBOX if agent_xbox else "manette DSU %d" % dsu_slot, "can_get_gamepad": True})
     if relay.get("running"):
         holder = active_name or "l'ami actif"
         for ip in relay.get("waiting", []):
             waiting.append({"key": "dsuwait:%s" % ip, "name": friend_names.get(ip, ""), "default_name": "Ami %s" % ip,
-                            "device": "manette DSU (%s)" % ip, "can_get_gamepad": True, "fixed_name": True,
+                            "device": ("Xbox (%s)" if ip in xbox_ips else "manette DSU (%s)") % ip,
+                            "can_get_gamepad": True, "fixed_name": True,
                             "note": "en attente : la manette DSU sert a %s" % holder})
     return {"players": players, "free_places": free, "waiting": waiting}
 

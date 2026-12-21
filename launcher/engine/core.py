@@ -36,6 +36,8 @@ GP_RETURN_AFTER = 20.0     # beta : l'ami qui a le GamePad est parti depuis 20 s
 GP_DONE_SHOWN = 60.0       # beta : message « GamePad rendu a l'hote » affiche 60 s
 RELEASE_WAIT = 10.0        # beta « Liberer » une Wiimote : l'ami a 10 s pour arreter son pont
 RELEASE_SHOWN = 30.0       # beta : resultat (fait / pas de reponse) affiche 30 s
+MOVE_WAIT = 10.0           # 21/12 : deplacer une Wiimote par le lanceur : l'ami a 10 s pour annoncer ses nouveaux ponts
+MOVE_SHOWN = 30.0          # 21/12 : resultat garde 30 s (etat « moves »)
 RELAY_PORT = 26761         # beta : port ou Cemu lit la manette de l'ami (relais DSU), si le relais ne le dit pas
 PROTECT_REPEAT = 5.0
 PROTECT_KEEP = 600.0       # un ami admis reste autorise pour ses Wiimotes 10 min apres sa derniere demande (sauf Nouveau code)     # liste des amis admis renvoyee a Cemu au moins toutes les 5 s (Cemu relance entre-temps)
@@ -94,6 +96,9 @@ class Engine:
                                   stream_busy=self._stream.watching)
         self._releases = {}                        # beta « Liberer » une Wiimote : pont -> suivi
         self._roles.release_fn = self._release_requests
+        self._moves = {}                           # 21/12 : deplacer des Wiimotes par le lanceur : ip -> suivi
+        self._move_seq = 0
+        self._roles.move_fn = self._move_order
         self._stream.namer = lambda ip: self._friend_names().get(ip) or ip    # pseudos dans la liste des encodages
         self._config_dir = config_dir
         self._protect_on = settings.load(HOST_SETTINGS, HOST_DEFAULTS, config_dir)["protect_wiimotes"]
@@ -215,7 +220,7 @@ class Engine:
                      "protect": self._protection_state(cemu)},
                     **self._players(cemu, rstate), **self._gp_state(cemu, rstate), **self._kick_state(),
                     **self._rumble_state(cemu), **self._cemu_backup_state(),
-                    **self._release_state(), **self._discord_state())
+                    **self._release_state(), **self._discord_state(), **self._move_state())
 
     def _gp_state(self, cemu, rstate):
         if not self._beta_on():
@@ -936,8 +941,143 @@ class Engine:
                 text = "%s est maintenant joueur %d, Joueur %d est maintenant joueur %d" % (na, b, b, a)
         else:
             text = "%s est maintenant joueur %d (la place %d est libre)" % (na, b, a)
+        plan = self._move_plan(st, a, b, who)
+        if plan.get("orders"):                   # 21/12 : par le lanceur, Cemu n'est pas touche
+            return self._move_send(plan, text)
+        if plan.get("busy"):                     # jamais un echange Cemu pendant un deplacement par le lanceur
+            return self._reply({"ok": False, "message": "un deplacement est deja en cours : attends quelques secondes, "
+                                                        "puis recommence (rien n'a ete change)"})
         r = self._cemu.command("swap %d %d" % (a, b))
+        if r["ok"] and plan.get("why"):
+            r = dict(r, message="%s ; fait par Cemu (reglages des Entrees modifies) : %s" % (r["message"], plan["why"]))
         return self._done(r, text)
+
+    # ---- 21/12 : deplacer des Wiimotes reseau SANS toucher a Cemu ----
+    @staticmethod
+    def _netslot(st, place):
+        """Numero de pont de la place (profil « NetWiimote pont N » de Cemu), connectee ou non ; None sinon."""
+        for ctl in st.get("controllers", []):
+            if ctl.get("number") == place:
+                for d in ctl.get("devices") or []:
+                    n = d.get("netslot")
+                    if d.get("api") == "Wiimote" and isinstance(n, int) and 0 <= n <= 3:
+                        return n
+        return None
+
+    def _move_plan(self, st, a, b, who):
+        """{"orders": {ip: [[de, vers]]}, "slots": {...}} si le deplacement peut se faire par les lanceurs (chaque pont
+        concerne annonce par UN lanceur qui sait deplacer), sinon {"why": raison} (Cemu fera l'echange, comme avant)."""
+        sa, sb = self._netslot(st, a), self._netslot(st, b)
+        if sa is None or sb is None or sa == sb:
+            return {"why": "manette de ce PC ou place sans profil « NetWiimote pont »"}
+        friends = self._roles.state()["friends"]
+
+        def owner(slot):
+            fs = [f for f in friends if slot in (f.get("slots") or [])]
+            return fs[0] if len(fs) == 1 else (False if fs else None)
+
+        if who[a].get("key") != "net:%d" % sa:
+            return {"why": "la manette n'est pas une Wiimote reseau (manette de ce PC)"}
+        oa = owner(sa)
+        if not oa:
+            return {"why": "aucun lanceur n'annonce le pont %d" % sa if oa is None else "deux lanceurs annoncent le pont %d" % sa}
+        ob = None
+        if b in who:
+            if who[b].get("key") != "net:%d" % sb:
+                return {"why": "l'autre manette n'est pas une Wiimote reseau (manette de ce PC)"}
+            ob = owner(sb)
+            if not ob:
+                return {"why": "aucun lanceur n'annonce le pont %d" % sb if ob is None else "deux lanceurs annoncent le pont %d" % sb}
+        elif owner(sb) is not None:
+            return {"why": "le pont %d est encore annonce par un lanceur" % sb}
+        for f in [oa] + ([ob] if ob else []):
+            if not f.get("can_move"):
+                return {"why": "le lanceur de %s doit etre mis a jour" % (f.get("name") or f["addr"])}
+        orders = {oa["addr"]: [[sa, sb]]}
+        if ob:
+            orders.setdefault(ob["addr"], []).append([sb, sa])
+        with self._lock:
+            busy = [ip for ip in orders if (self._moves.get(ip) or {}).get("state") == "pending"]
+        if busy:
+            return {"busy": True, "why": "un deplacement est deja en cours"}
+        return {"orders": orders, "slots": {sa: sb, **({sb: sa} if ob else {})},
+                "names": {oa["addr"]: oa.get("name") or oa["addr"], **({ob["addr"]: ob.get("name") or ob["addr"]} if ob else {})}}
+
+    def _move_send(self, plan, text):
+        now = self._now()
+        with self._lock:
+            self._move_seq += 1
+            group = "%d-%s" % (self._move_seq, os.urandom(3).hex())
+            for ip, pairs in plan["orders"].items():
+                self._moves[ip] = {"id": "%s-%s" % (group, ip), "group": group, "pairs": pairs, "t0": now,
+                                   "state": "pending", "at": None, "name": plan["names"].get(ip, ip),
+                                   "slots": dict(plan["slots"]), "text": text}
+        self._wake.set()
+        return self._reply({"ok": True, "via": "launcher", "message": "%s (par le lanceur : la Wiimote change de place "
+                            "en 2 a 4 s, sans toucher aux reglages de Cemu)" % text})
+
+    def _move_order(self, ip):
+        """Canal des roles : ordre « deplace tes ponts » pour cet ami (en cours seulement)."""
+        self._move_tick()
+        with self._lock:
+            m = self._moves.get(ip)
+            if m and m["state"] == "pending":
+                return {"id": m["id"], "pairs": [list(p) for p in m["pairs"]]}
+        return None
+
+    def _move_tick(self):
+        """Fait : l'ami annonce ses nouveaux ponts (et plus les anciens) ; pas de reponse apres MOVE_WAIT s.
+        Groupe fini (tous les amis concernes) : les pseudos enregistres suivent les personnes (cles net:N)."""
+        now = self._now()
+        acks = {f["addr"]: f for f in self._roles.state()["friends"]}
+        finished, failed = [], []
+        with self._lock:
+            for ip, m in list(self._moves.items()):
+                if m["state"] == "pending":
+                    ack = acks.get(ip) or {}
+                    if ack.get("moved") == m["id"]:         # l'ami a change ses ponts (et les annonce)
+                        m["state"], m["at"] = "done", now
+                        finished.append(m["group"])
+                    elif ack.get("move_no") == m["id"]:     # l'ami a refuse : rien n'a change chez lui
+                        m["state"], m["at"] = "refused", now
+                        failed.append(m)
+                    elif now - m["t0"] >= MOVE_WAIT:
+                        m["state"], m["at"] = "no_answer", now
+                        failed.append(m)
+                elif now - m["at"] >= MOVE_SHOWN:
+                    del self._moves[ip]
+            groups = []
+            for g in set(finished):
+                ms = [m for m in self._moves.values() if m["group"] == g]
+                if ms and all(m["state"] == "done" for m in ms) and not ms[0].get("names_done"):
+                    for m in ms:
+                        m["names_done"] = True
+                    groups.append(ms[0]["slots"])
+        for slots in groups:
+            try:
+                old = self._names.all()
+                for a, b in slots.items():
+                    if "net:%d" % a in old or "net:%d" % b in old:
+                        self._names.set("net:%d" % b, old.get("net:%d" % a, ""))
+            except Exception:
+                pass
+        for m in failed:
+            why = "a refuse (ses Wiimotes ont change entre-temps)" if m["state"] == "refused" else \
+                "n'a pas repondu en %d s" % MOVE_WAIT
+            self._reply({"ok": False, "message": "deplacement pas fait : le lanceur de %s %s (rien n'a change dans "
+                                                 "Cemu)" % (m["name"], why)})
+        return now
+
+    def _move_state(self):
+        """{"moves": [{name, state (pending|done|no_answer), pairs}]} ; rien sans deplacement."""
+        try:
+            self._move_tick()
+            with self._lock:
+                out = [{"name": m["name"], "state": m["state"], "pairs": [list(p) for p in m["pairs"]]}
+                       for _, m in sorted(self._moves.items())]
+            return {"moves": out} if out else {}
+        except Exception:
+            return {}
 
     def give_gamepad(self, key):
         """Le GamePad est pilote par la manette de ce joueur (pour l'instant : manette DSU de l'ami seulement)."""
@@ -1006,7 +1146,8 @@ class Engine:
         """Le GamePad (joueur 1) est pilote par la Steam Controller de ce PC (sc2dsu, 127.0.0.1:26760)."""
         pad = self._local.first_pad()
         if pad is None:
-            return self._reply({"ok": False, "message": "aucune manette sur ce PC : demarre sc2dsu et allume la Steam Controller"})
+            return self._reply({"ok": False, "message": "aucune manette sur ce PC : demarre sc2dsu et allume la Steam Controller, "
+                                                    "ou branche une manette Xbox"})
         st = self._local.state()
         name = (settings.load(HOST_SETTINGS, HOST_DEFAULTS, self._config_dir)["local_profile"] or "").strip()
         ip, port = st["addr"].rsplit(":", 1)
@@ -1169,7 +1310,8 @@ class Engine:
         slot = rstate.get("slot", 1) if rstate.get("running") else 1
         local = self._local.state()
         local_key = "dsu:%d" % local["pads"][0] if local["running"] and local["pads"] else None
-        view = pl.build(cemu.get("controllers", []), rstate, self._names.all(), slot, self._friend_names(), local_key)
+        view = pl.build(cemu.get("controllers", []), rstate, self._names.all(), slot, self._friend_names(), local_key,
+                        local.get("kind"))
         if self._beta_on():
             try:
                 view = self._beta_names(view, rstate)

@@ -16,6 +16,8 @@ Ce qui est detecte (seulement si c'est sur, sinon rien) :
     (054C:0CE6, Edge 0DF2) : branchees en USB maintenant (parent USB reel) ou appairees en Bluetooth. Identifiants confirmes dans
     usb_ids.h de SDL. Une manette VIRTUELLE (DS4Windows/ViGEm : parent hors USB) est ignoree.
   - Steam Controller 2 : sc2dsu tourne sur ce PC ET il annonce une manette connectee (port DSU 26760).
+  - Manette Xbox (21/12) : branchee maintenant, vue par XInput (engine/xinput.count_connected : lecture de l'etat
+    seulement, aucun ordre a la manette). Attention : Steam ouvert peut presenter une autre manette comme une Xbox.
 Jamais detecte : Wiimote classique, MotionPlus, Nunchuk, barre de capteur IR (aucun signe dans Windows), Steam Deck
 (identifiant non verifie), Steam Controller 2 sans sc2dsu lance, manette USB debranchee, manette jamais appairee. Chaque mesure est isolee : une erreur = rien detecte."""
 import json
@@ -48,7 +50,7 @@ KINDS = {("057E", "2009"): "switchpro", ("057E", "2069"): "switch2",
 DEV = re.compile(r"VID[_&](?:0002|02)?(057E|054C)[_&]PID[_&]([0-9A-F]{4})", re.IGNORECASE)
 NAMES = {"wiiplus": "Wiimote Plus (Bluetooth)", "dolphin": "Dolphin Bar", "steam2": "Steam Controller 2 (sc2dsu)",
          "switchpro": "Switch Pro Controller", "switch2": "Switch 2 Pro Controller", "ds4": "DualShock 4",
-         "dualsense": "DualSense"}
+         "dualsense": "DualSense", "xbox": "Manette Xbox"}
 
 
 def list_devices(timeout=20):
@@ -112,8 +114,9 @@ def default_probes():
     from . import dolphinbar
     from .friend import query_dsu_pads
     from .local_pads import sc2dsu_running
+    from .xinput import count_connected
     return {"find_bars": dolphinbar.find_bars, "list_devices": list_devices,
-            "sc2dsu_running": sc2dsu_running, "dsu_pads": query_dsu_pads}
+            "sc2dsu_running": sc2dsu_running, "dsu_pads": query_dsu_pads, "xbox_count": count_connected}
 
 
 def detect(probes=None):
@@ -139,7 +142,12 @@ def detect(probes=None):
             ids.add("steam2")
     except Exception as e:
         errors.append("sc2dsu : %s" % type(e).__name__)
-    order = ["wiiplus", "switchpro", "ds4", "dualsense", "switch2", "steam2", "dolphin"]
+    try:
+        if "xbox_count" in p and p["xbox_count"]() > 0:      # 21/12 : manette Xbox (XInput)
+            ids.add("xbox")
+    except Exception as e:
+        errors.append("manette Xbox : %s" % type(e).__name__)
+    order = ["wiiplus", "switchpro", "ds4", "dualsense", "switch2", "steam2", "xbox", "dolphin"]
     found = [i for i in order if i in ids]
     lines = [NAMES[i] for i in found] + (["Bluetooth du PC (une manette y est appairee)"] if bt else [])
     return {"ok": not errors, "ids": found, "bluetooth": "oui" if bt else None, "lines": lines, "errors": errors}
