@@ -25,6 +25,14 @@ mais pour la Wii U.
   onglet Avancé).
 - **GamePad Wii U** : un joueur peut le remplacer par une manette avec gyroscope (Switch Pro, DualShock 4,
   DualSense, Steam Controller…). Pour la recentrer, tiens le bouton Moins une seconde.
+- **Manette Xbox** (360, One ou Series, en USB ou en Bluetooth) : elle peut tenir le GamePad, chez un ami ou chez
+  l'hôte, sans rien régler dans Cemu (boutons, sticks, gâchettes). Elle n'a pas de gyroscope : viser en bougeant la
+  manette ne marche pas avec elle. Une Steam Controller, si tu en as une, reste prioritaire.
+- **Toucher l'écran du GamePad** : l'ami qui tient le GamePad clique ou glisse dans sa fenêtre vidéo du GamePad.
+- **Déplacer un joueur** : l'hôte fait glisser une Wiimote vers un autre numéro de joueur (ou l'échange avec un
+  autre joueur), en pleine partie, sans toucher aux réglages des manettes de Cemu ni le redémarrer. La Wiimote
+  change de place en 2 à 4 secondes. Pour une manette branchée directement dans Cemu sur le PC de l'hôte, ou un ami
+  avec un ancien lanceur, c'est Cemu qui fait l'échange, comme avant.
 - Un **lanceur** simple, pour l'hôte et pour les amis, avec un test qui dit ce qui manque.
 - **Démarrage avec Windows** (bêta) : case **« Lancer NetWiimote au démarrage de Windows »** (onglet **Avancé**).
   Le lanceur s'ouvre seulement : il ne lance ni Cemu, ni une partie, ni tes Wiimotes.
@@ -233,6 +241,9 @@ contient un jeton à usage unique, valable 10 minutes.
   vibre si tu la choisis en « SDLController » (coche « Use Motion » et « Rumble »). La vibration du Steam Controller
   fonctionne aussi pour les amis : dans Cemu, monte le curseur « Rumble » de la manette DSU de l'ami (il vaut 0 par
   défaut). La case « Vibrations » du lanceur hôte ne coupe pas cette vibration : elle ne concerne que les Wiimotes.
+- **Pas encore testé avec du vrai matériel** : la manette Xbox (testée en simulation seulement), le déplacement
+  d'une Wiimote pendant une vraie partie (en simulation : la place change bien, sans doublon) et le toucher de
+  l'écran du GamePad dans un vrai jeu.
 - *À venir :* recentrer une manette avec le bouton **Share**, **vérifier les mises à jour au démarrage**.
 
 ---

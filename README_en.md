@@ -12,6 +12,16 @@ each with their own Wiimote on their own PC: to the game, every Wiimote is in th
 
 ![Host page: two friends, Alex and Sam, connected (demo data)](docs/captures/page_hote.png)
 
+## What it does
+- **Xbox controller** (360, One or Series, USB or Bluetooth): it can take the GamePad, for a friend or for the host,
+  with nothing to set up in Cemu (buttons, sticks, triggers). It has no gyroscope, so aiming by moving the controller
+  does not work with it. A Steam Controller, if you have one, still comes first.
+- **Touch the GamePad screen**: the friend holding the GamePad clicks or drags in their GamePad video window.
+- **Move a player**: the host drags a Wiimote to another player number (or swaps it with another player), during the
+  game, without changing Cemu's controller settings or restarting it. The Wiimote changes place in 2 to 4 seconds.
+  For a controller plugged directly into Cemu on the host's PC, or a friend with an old launcher, Cemu does the swap,
+  as before.
+
 ## What you need
 - A **Wiimote**. Recommended: a **Wiimote Plus** (MotionPlus inside) or a Wiimote with the MotionPlus accessory;
   some games (e.g. Nintendo Land) need MotionPlus. Optional: Nunchuk.
@@ -120,6 +130,10 @@ the « Rumble » slider of the friend's DSU controller (it is 0 by default). The
 turn this rumble off: it only applies to Wiimotes.
 Start with Windows (beta): tick « Lancer NetWiimote au démarrage de Windows » (tab « Avancé »); only the launcher
 opens, not Cemu, a game or your Wiimotes.
+
+- **Not yet tested with real hardware**: the Xbox controller (simulated only), moving a Wiimote during a real game
+  (in simulation the place changes correctly, never twice) and touching the GamePad screen in a real game.
+
 *Coming soon:* recenter with the **Share** button, check for updates at startup.
 
 ## Known issues
