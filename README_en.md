@@ -15,7 +15,9 @@ each with their own Wiimote on their own PC: to the game, every Wiimote is in th
 ## What it does
 - **Xbox controller** (360, One or Series, USB or Bluetooth): it can take the GamePad, for a friend or for the host,
   with nothing to set up in Cemu (buttons, sticks, triggers). It has no gyroscope, so aiming by moving the controller
-  does not work with it. A Steam Controller, if you have one, still comes first.
+  does not work with it. A Steam Controller, if you have one, still comes first. **Rumble** (new): the Xbox controller
+  rumbles when the game asks for it, for a friend or for the host; in Cemu, raise the « Rumble » slider of the GamePad's
+  DSU controller (it is 0 by default). Not yet tested with a real controller.
 - **Touch the GamePad screen**: the friend holding the GamePad clicks or drags in their GamePad video window.
 - **Clean screen** (the friend's TV and GamePad video windows): **F3** hides everything over the picture (buttons,
   stats) and the whole picture becomes the GamePad touch screen, corners included; **F3** brings the buttons back.
@@ -134,8 +136,8 @@ turn this rumble off: it only applies to Wiimotes.
 Start with Windows (beta): tick « Lancer NetWiimote au démarrage de Windows » (tab « Avancé »); only the launcher
 opens, not Cemu, a game or your Wiimotes.
 
-- **Not yet tested with real hardware**: the Xbox controller (simulated only), moving a Wiimote during a real game
-  (in simulation the place changes correctly, never twice) and touching the GamePad screen in a real game.
+- **Not yet tested with real hardware**: the Xbox controller and its rumble (simulated only), moving a Wiimote during
+  a real game (in simulation the place changes correctly, never twice) and touching the GamePad screen in a real game.
 
 *Coming soon:* recenter with the **Share** button, check for updates at startup.
 
