@@ -29,9 +29,15 @@ aucune métadonnée EXIF/XMP).
 | manette_dualshock4_carte.jpg | Manette PlayStation 4 (DualShock 4), autre cadrage (carte de « Mon matériel ») | photo produit Sony | cce587124664f73e12dafd03b125dd82.jpg |
 | manette_dualsense_carte.jpg | Manette PlayStation 5 (DualSense), autre cadrage (carte de « Mon matériel ») | photo produit Sony | 2e273f2b9f9edf48ae2afce2c040aeb0.jpg |
 | steam_deck_fond_noir.jpg | Steam Deck allumé sur fond noir (carte de « Mon matériel ») | photo de présentation Valve | 914a5f3c2b8a249aa72d974dd86eab2a.jpg |
+| manette_xbox.jpg | Manette Xbox bleue transparente, de face, sur fond blanc (carte « Manette Xbox » de « Mon matériel ») | photo fournie par l'utilisateur le 22/12/2026 ; origine exacte non connue | — (fichier xbox_nouvelle.png, hors maquette) |
 
 Ajoutées le 01/12/2026 pour « Mon matériel » (étape 4) : les 6 lignes à partir de wiimote_blanche.jpg (même
 vérification : aucune métadonnée EXIF/XMP).
+
+Ajoutée le 22/12/2026 : manette_xbox.jpg (remplace le dessin SVG de la carte « Manette Xbox »). Recadrée et réduite
+à 640x457 comme manette_switch2_pro.jpg et steam_controller_2.jpg (proportions gardées, fond blanc, JPEG qualité 85,
+51 Ko) ; aucune métadonnée (ni EXIF ni bloc texte dans le PNG d'origine). Sa source n'étant pas connue, le droit
+de la diffuser reste à vérifier, comme pour les autres photos de produits.
 
 ## Captures Windows de l'aide « Comment vérifier si mon PC a le Bluetooth ? » (étape 5, 01/12/2026)
 
