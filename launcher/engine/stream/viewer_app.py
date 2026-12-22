@@ -10,8 +10,10 @@ toujours au premier plan, qui ne prend pas le focus (les manettes et Parsec gard
   py viewer.py 192.168.1.20 --no-window  (seulement le serveur local : ouvrir l'adresse affichee dans Edge)
   py viewer.py 192.168.1.20 --smooth     (garde la petite reserve d'images de WebView2 : image plus reguliere
                                           si le reseau est irregulier, mais environ 15 ms de retard en plus)
-Pour fermer : bouton "Fermer" en haut a droite. La fenetre ne prend pas le clavier toute seule : un clic dans l'image
-le lui donne, puis F11 = plein ecran <-> fenetre, Echap = sortir du plein ecran.
+Pour fermer : bouton "Fermer" en haut a droite, ou Alt+F4. La fenetre ne prend pas le clavier toute seule : un clic
+dans la fenetre le lui donne, puis F3 = mode normal <-> « ecran propre » (rien par-dessus l'image, toute l'image sert
+d'ecran tactile), Echap = reduire dans la barre des taches (ne ferme jamais), F11 = plein ecran <-> fenetre.
+Statistiques : bouton « i » (masquees par defaut ; choix garde dans --prefs-file).
 
 Pourquoi un serveur local : une page chargee depuis un fichier (ou sans adresse) n'a pas le droit, dans le moteur
 d'Edge, d'appeler une adresse du reseau local (protection "Private Network Access"). viewer.py sert donc la page
@@ -150,7 +152,9 @@ def start_server(html, upstreams):
 
 
 WS_EX_NOACTIVATE = 0x08000000
+WS_EX_APPWINDOW = 0x00040000
 GWL_EXSTYLE = -20
+SW_HIDE, SW_MINIMIZE = 0, 6
 
 
 class Api:
@@ -165,6 +169,54 @@ class Api:
         self._lock = threading.Lock()
         self._touch_port = None # --touch-port : toucher de l'ecran du GamePad vers l'agent DSU (127.0.0.1)
         self._touch_sock = None
+        self._prefs_file = None # --prefs-file : reglages gardes (stats affichees ou non), config de l'ami
+
+    def get_view_prefs(self):
+        """Reglages gardes de la fenetre ({"stats": bool}) ; sans fichier : par defaut (stats masquees)."""
+        import view_prefs
+        return view_prefs.load(self._prefs_file) if self._prefs_file else dict(view_prefs.DEFAULTS)
+
+    def set_stats(self, on):
+        """Bouton « i » : garde le choix pour la prochaine ouverture (TV et GamePad)."""
+        if self._prefs_file:
+            import view_prefs
+            view_prefs.save(self._prefs_file, stats=bool(on))
+        return bool(on)
+
+    def page_event(self, name):
+        """La page dit qu'elle est cachee (fenetre reduite) ou de nouveau visible : une ligne dans le journal."""
+        if name in ("cachee", "visible"):
+            print("fenetre : page %s" % name, flush=True)
+        return True
+
+    def minimize(self):
+        """Touche Echap : reduit la fenetre dans la barre des taches ; elle ne se ferme JAMAIS ici. La fenetre plein
+        ecran est creee sans bouton dans la barre des taches (WS_EX_NOACTIVATE) : elle en recoit un avant d'etre reduite,
+        sinon on ne pourrait plus la rouvrir d'un clic."""
+        with self._lock:
+            if self._window is None:
+                return False
+            if os.name == "nt":
+                try:
+                    import ctypes
+                    user32 = ctypes.windll.user32
+                    hwnd = user32.FindWindowW(None, self._title)
+                    if hwnd:
+                        ex = user32.GetWindowLongW(hwnd, GWL_EXSTYLE)
+                        want = (ex | WS_EX_APPWINDOW) & ~WS_EX_NOACTIVATE
+                        if want != ex:                   # la barre des taches relit le style quand la fenetre reapparait
+                            user32.ShowWindow(hwnd, SW_HIDE)
+                            user32.SetWindowLongW(hwnd, GWL_EXSTYLE, want)
+                        user32.ShowWindow(hwnd, SW_MINIMIZE)
+                        print("fenetre reduite (Echap) : clic dans la barre des taches pour la rouvrir", flush=True)
+                        return True
+                except Exception:
+                    pass
+            try:
+                self._window.minimize()
+                return True
+            except Exception:
+                return False
 
     def touch(self, session, seq, down, x, y):
         """Appui / glisser / relache dans l'image (x, y = proportion de l'image du jeu, 0 a 1) : vers l'agent DSU
@@ -258,6 +310,7 @@ def main():
     ap.add_argument("--audio-path", default=None, help="flux du son (ex. gamepad_son) ; sans : image seule")
     ap.add_argument("--sound-file", default=None, help="fichier son coupe/actif partage avec le lanceur ami")
     ap.add_argument("--title", default=None, help="titre de la fenetre")
+    ap.add_argument("--prefs-file", default=None, help="reglages gardes de la fenetre (stats affichees ou non)")
     ap.add_argument("--touch-port", type=int, default=0,
                     help="toucher de l'ecran du GamePad : port local de dsu_agent.py (0 = sans toucher)")
     ap.add_argument("--quit-on-stdin", action="store_true",
@@ -282,7 +335,8 @@ def main():
     with open(os.path.join(HERE, "viewer.html"), encoding="utf-8") as f:
         html = (f.read().replace("__WHEP_URL__", "/whep").replace("__TARGET__", upstream)
                 .replace("__AUDIO_URL__", "/whep-son" if a.audio_path else "")
-                .replace("__TOUCH__", "1" if a.touch_port else "").encode("utf-8"))
+                .replace("__TOUCH__", "1" if a.touch_port else "")
+                .replace("__STATSFILE__", "1" if a.stats_file else "").encode("utf-8"))
     srv, local = start_server(html, upstreams)
     print("serveur local :", local, " (relais WHEP /whep ->", upstream + ")")
     if buffer_ms and not a.smooth:
@@ -303,6 +357,7 @@ def main():
     api._stats_file = a.stats_file
     api._sound_file = a.sound_file
     api._touch_port = a.touch_port or None
+    api._prefs_file = a.prefs_file
     kw = dict(title=a.title or ("Flux GamePad - " + upstream), url=local, js_api=api, background_color="#000000")
     api._title = kw["title"]
     if not a.windowed:

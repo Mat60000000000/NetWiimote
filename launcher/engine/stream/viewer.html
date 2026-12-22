@@ -5,28 +5,47 @@
 <title>Prototype flux GamePad (WebRTC)</title>
 <style>
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
-  video { width: 100%; height: 100%; object-fit: contain; background: #000; }
+  video { display: block; width: 100%; height: 100%; object-fit: contain; background: #000; }
   #info {
     position: fixed; left: 8px; bottom: 8px; padding: 6px 10px; border-radius: 6px;
     background: rgba(0,0,0,.65); color: #E8EAF0; font: 13px/1.4 Consolas, monospace; white-space: pre;
+    max-width: calc(100% - 32px); overflow: hidden; text-overflow: ellipsis;   /* longue ligne d'erreur : coupee */
   }
   #info.bad { color: #F5B942; }
   #info { pointer-events: none; }   /* toucher : un clic sur les mesures va a l'image */
   video.touch { cursor: crosshair; touch-action: none; }
-  #close, #sound {
-    position: fixed; right: 8px; top: 8px; font: 14px "Segoe UI", sans-serif; padding: 6px 12px; cursor: pointer;
+  /* 22/12 : boutons en haut a droite (mode normal) ; un clic sur un bouton n'est jamais un toucher du GamePad */
+  #bar { position: fixed; right: 8px; top: 8px; display: flex; gap: 6px; }
+  #bar button {
+    font: 14px "Segoe UI", sans-serif; padding: 6px 12px; cursor: pointer;
     background: rgba(0,0,0,.65); color: #C4CADB; border: 1px solid #3A4152; border-radius: 6px;
   }
-  #sound { right: 84px; }
+  #bar button[hidden] { display: none; }
   #sound.off { color: #F5B942; }
+  #stats-btn { font: 600 14px Georgia, "Times New Roman", serif; font-style: italic; min-width: 34px; padding: 6px 0; }
+  #stats-btn.on { color: #7FD1FF; border-color: #4A86A8; }
+  /* aide des 5 premieres secondes : discrete, jamais cliquable (les clics passent dessous : toucher du GamePad) */
+  #help {
+    position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); padding: 5px 12px; border-radius: 6px;
+    background: rgba(0,0,0,.45); color: rgba(232,234,240,.85); font: 13px "Segoe UI", sans-serif; white-space: pre;
+    pointer-events: none; opacity: 1; transition: opacity .6s;
+  }
+  #help.gone { opacity: 0; }
+  [hidden] { display: none !important; }
+  /* mode « ecran propre » (F3) : plus rien par-dessus l'image */
+  body.clean #info, body.clean #bar, body.clean #help { display: none !important; }
 </style>
 </head>
 <body>
 <video id="v" autoplay muted playsinline></video>
-<div id="info">connexion...</div>
+<div id="info" hidden>connexion...</div>
+<div id="help" hidden>F3 : écran complet  ·  Échap : réduire</div>
 <audio id="a" autoplay></audio>
-<button id="sound" hidden title="couper / remettre le son du GamePad (meme reglage que la case du lanceur)">Son : actif</button>
-<button id="close" title="fermer le lecteur (clic dans l'image puis F11 : plein ecran / fenetre ; Echap : sortir du plein ecran)">Fermer</button>
+<div id="bar">
+<button id="stats-btn" title="afficher / masquer les statistiques" aria-pressed="false">i</button>
+<button id="sound" hidden title="couper / remettre le son (meme reglage que la case du lanceur)">Son : actif</button>
+<button id="close" title="fermer la fenetre (ou Alt+F4) ; F3 : ecran complet ; Echap : reduire ; F11 : plein ecran / fenetre">Fermer</button>
+</div>
 <script>
 // ports a ouvrir chez l'hote : lanceur = TCP 26793 / UDP 26794 ; MediaMTX lance a la main = TCP 8889 / UDP 8189
 function tcpPort() { const m = /:(\d+)\//.exec(TARGET); return m ? m[1] : "8889"; }
@@ -44,6 +63,12 @@ let pc = null, retryTimer = null, prev = null, startedAt = 0, session = null;
 const Q = new URLSearchParams(location.search);
 const OPT_JBT = Q.get("jbt") || "0", OPT_PDH = Q.get("pdh") || "0";
 window.lastStats = null;     // dernieres mesures (lues par les scripts de test)
+// 22/12 : affichage. Mode normal (au demarrage) : boutons + bouton « i » ; stats masquees par defaut (choix garde par le
+// lanceur, config\lecteur.json). Mode « ecran propre » (F3, pas garde) : rien par-dessus l'image. Les stats ne sont
+// calculees que si elles sont affichees, ou si le lanceur les demande (--stats-file, tests).
+const STATS_FILE = "__STATSFILE__" === "1";
+let showStats = false, clean = false, lastFrameAt = 0, infoKind = "status";
+function needStats() { return showStats || STATS_FILE; }
 
 // delai reception -> affichage prevu, image par image (requestVideoFrameCallback)
 let dispSum = 0, dispN = 0;
@@ -52,6 +77,12 @@ let dispSum = 0, dispN = 0;
 const FRAME_MS = 1000 / 60;
 let reg = { last: null, lastPresented: null, n: 0, sum: 0, min: Infinity, max: 0, skipped: 0, doubled: 0 };
 function onFrame(now, meta) {
+  lastFrameAt = performance.now();               // l'image arrive (sert aussi a cacher les messages de connexion)
+  if (!needStats()) {
+    reg.last = null; reg.lastPresented = null; dispSum = 0; dispN = 0;
+    video.requestVideoFrameCallback(onFrame);
+    return;
+  }
   if (meta.receiveTime && meta.expectedDisplayTime) { dispSum += meta.expectedDisplayTime - meta.receiveTime; dispN++; }
   if (reg.last !== null) {
     const d = now - reg.last;
@@ -67,9 +98,59 @@ if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(onFrame);
 // frequence de l'ecran de l'ami (une image a 60 i/s sur un ecran 144 Hz ne peut pas etre parfaitement reguliere)
 let rafN = 0;
 let hwGuess = null;          // decodage materiel d'apres navigator.mediaCapabilities (null = pas encore demande)
-(function tick() { rafN++; requestAnimationFrame(tick); })();
+(function tick() { if (needStats()) rafN++; requestAnimationFrame(tick); })();
 
-function show(text, bad) { info.textContent = text; info.className = bad ? "bad" : ""; }
+// kind "stats" : mesures (seulement si le bouton « i » est allume) ; sinon message de connexion (montre tant qu'il n'y a
+// pas d'image, meme stats masquees : sinon l'ami ne saurait pas pourquoi l'ecran reste noir)
+function show(text, bad, kind) { info.textContent = text; info.className = bad ? "bad" : ""; infoKind = kind || "status"; updateOverlay(); }
+const help = document.getElementById("help");
+const statsBtn = document.getElementById("stats-btn");
+let shownFrames = 0;
+function updateOverlay() {
+  document.body.classList.toggle("clean", clean);
+  const q = video.getVideoPlaybackQuality ? video.getVideoPlaybackQuality().totalVideoFrames : 0;
+  if (q !== shownFrames) { shownFrames = q; lastFrameAt = performance.now(); }
+  const playing = performance.now() - lastFrameAt < 2000;
+  info.hidden = clean || !(showStats || (infoKind === "status" && !playing));
+  if (!help.hidden) {
+    // en bas de l'IMAGE (pas dans la bande noire si la fenetre n'a pas ses proportions), jamais sur les stats
+    let band = 0;
+    const r = video.getBoundingClientRect(), vw = video.videoWidth, vh = video.videoHeight;
+    if (vw && vh && r.width && r.height) band = Math.max(0, (r.height - vh * Math.min(r.width / vw, r.height / vh)) / 2);
+    help.style.bottom = Math.max(band + 14, info.hidden ? 0 : info.offsetHeight + 16) + "px";
+  }
+}
+video.addEventListener("resize", updateOverlay);
+window.addEventListener("resize", updateOverlay);
+setInterval(updateOverlay, 500);
+function setStats(on, save) {
+  showStats = !!on;
+  statsBtn.classList.toggle("on", showStats);
+  statsBtn.setAttribute("aria-pressed", showStats ? "true" : "false");
+  if (!showStats && infoKind === "stats") infoKind = "hidden";
+  prev = null; aPrev = null;                     // mesures reparties de zero (rien n'a ete calcule entre-temps)
+  updateOverlay();
+  const api = window.pywebview && window.pywebview.api;
+  if (save && api && api.set_stats) api.set_stats(showStats);
+}
+function setClean(on) {
+  clean = !!on;
+  if (clean) help.hidden = true;                  // l'aide ne revient pas en sortant du mode ecran propre
+  updateOverlay();
+}
+statsBtn.addEventListener("click", () => setStats(!showStats, true));
+function loadPrefs() {
+  const api = window.pywebview && window.pywebview.api;
+  if (api && api.get_view_prefs) api.get_view_prefs().then(p => setStats(p && p.stats, false)).catch(() => {});
+}
+window.addEventListener("pywebviewready", loadPrefs);
+loadPrefs();
+// aide : 5 s a l'ouverture, en bas, puis s'efface toute seule
+help.hidden = false;
+updateOverlay();
+setTimeout(() => { help.classList.add("gone"); setTimeout(() => { help.hidden = true; }, 700); }, 5000);
+window.__view = () => ({ clean, showStats, help: !help.hidden && !clean, info: !info.hidden, bar: !clean,
+                         infoKind, needStats: needStats() });
 
 function retry(why) {
   show("pas d'image : " + why + "\nnouvel essai dans 2 s...", true);
@@ -77,6 +158,12 @@ function retry(why) {
   if (session) { fetch(session, { method: "DELETE" }).catch(() => {}); session = null; }   // libere la session chez MediaMTX
   clearTimeout(retryTimer);
   retryTimer = setTimeout(connect, 2000);
+}
+
+// session ouverte par une tentative remplacee entre-temps : liberee tout de suite chez MediaMTX
+function dropSession(resp) {
+  const loc = (resp.status === 201 || resp.status === 200) && resp.headers.get("Location");
+  if (loc) fetch(loc, { method: "DELETE" }).catch(() => {});
 }
 
 async function connect() {
@@ -98,21 +185,25 @@ async function connect() {
       retry("connexion " + pc.connectionState + " (l'image passe en UDP : pare-feu UDP " + udpPort() + " du PC 1 ?)\n  flux : " + TARGET);
   };
   try {
-    await pc.setLocalDescription(await pc.createOffer());
+    // « me » (cette tentative) et pas « pc » : une tentative remplacee entre-temps ne touche jamais la nouvelle
+    await me.setLocalDescription(await me.createOffer());
     // attendre la fin de la recherche des chemins reseau (au plus 1 s), pour tout envoyer en une fois
     await new Promise(res => {
-      if (pc.iceGatheringState === "complete") return res();
+      if (me.iceGatheringState === "complete") return res();
       const t = setTimeout(res, 1000);
-      pc.addEventListener("icegatheringstatechange", () => { if (pc.iceGatheringState === "complete") { clearTimeout(t); res(); } });
+      me.addEventListener("icegatheringstatechange", () => { if (me.iceGatheringState === "complete") { clearTimeout(t); res(); } });
     });
+    if (me !== pc) return;
     let resp;
     try {
-      resp = await fetch(URL_WHEP, { method: "POST", headers: { "Content-Type": "application/sdp" }, body: pc.localDescription.sdp });
+      resp = await fetch(URL_WHEP, { method: "POST", headers: { "Content-Type": "application/sdp" }, body: me.localDescription.sdp });
     } catch (e) {
+      if (me !== pc) return;                       // tentative remplacee entre-temps (fenetre rouverte...)
       return retry("le relais local ne repond pas\n  appel : POST " + location.origin + URL_WHEP + "\n  erreur : " + (e.name || "") + " " + e.message +
                    "\n  (viewer.py est-il toujours lance ?)");
     }
     const text = await resp.text();
+    if (me !== pc) { dropSession(resp); return; }
     if (resp.status !== 201 && resp.status !== 200) {
       let hint = "";
       if (resp.status === 404) hint = "\n  (le flux n'existe pas : ffmpeg n'envoie pas, ou mauvais nom de flux)";
@@ -121,15 +212,16 @@ async function connect() {
                    "\n  message : " + text.slice(0, 300) + hint);
     }
     session = resp.headers.get("Location");
-    await pc.setRemoteDescription({ type: "answer", sdp: text });
+    await me.setRemoteDescription({ type: "answer", sdp: text });
     show("connecte a " + TARGET + ", attente des images...");
   } catch (e) {
-    retry("erreur WebRTC : " + (e.name || "") + " " + e.message + "\n  flux : " + TARGET);
+    if (me === pc) retry("erreur WebRTC : " + (e.name || "") + " " + e.message + "\n  flux : " + TARGET);
   }
 }
 
 // statistiques chaque seconde
 setInterval(async () => {
+  if (!needStats()) { prev = null; return; }
   if (!pc || pc.connectionState !== "connected") return;
   const stats = await pc.getStats();
   let v = null, pair = null;
@@ -191,19 +283,35 @@ setInterval(async () => {
     (URL_AUDIO ? aText + "\n" : "") +
     (TOUCH ? "toucher  clic ou glisser dans l'image = ecran tactile du GamePad\n" : "") +
     "depuis   " + ((performance.now() - startedAt) / 1000).toFixed(0) + " s",
-    bad);
+    bad, "stats");
 }, 1000);
 
-// clavier : un clic dans l'image donne le clavier a la fenetre (ouverte sans le prendre), puis
-// F11 = plein ecran <-> fenetre, Echap = sortir du plein ecran
-video.addEventListener("mousedown", () => {
+// clavier : un clic dans la fenetre (image ou bouton) lui donne le clavier (ouverte sans le prendre), puis
+// F3 = mode normal <-> ecran propre, Echap = reduire dans la barre des taches (jamais fermer), F11 = plein ecran <->
+// fenetre. Alt+F4 (et toute touche avec Alt / Ctrl) n'est jamais retenue : Windows ferme la fenetre comme d'habitude.
+document.addEventListener("mousedown", () => {
   if (window.pywebview && window.pywebview.api) window.pywebview.api.take_keyboard();
-});
+}, true);
 document.addEventListener("keydown", ev => {
+  if (ev.altKey || ev.ctrlKey || ev.metaKey) return;
   const api = window.pywebview && window.pywebview.api;
-  if (!api) return;
-  if (ev.key === "F11") { ev.preventDefault(); if (!ev.repeat) api.toggle_fullscreen(); }
-  else if (ev.key === "Escape") { ev.preventDefault(); api.exit_fullscreen(); }
+  if (ev.key === "F3") { ev.preventDefault(); if (!ev.repeat) setClean(!clean); }
+  else if (ev.key === "Escape") { ev.preventDefault(); if (!ev.repeat && api && api.minimize) api.minimize(); }
+  else if (ev.key === "F11") { ev.preventDefault(); if (!ev.repeat && api) api.toggle_fullscreen(); }
+});
+// fenetre rouverte depuis la barre des taches : l'image et le son reprennent (nouvelle connexion si elle est tombee)
+document.addEventListener("visibilitychange", () => {
+  const api = window.pywebview && window.pywebview.api;
+  if (api && api.page_event) api.page_event(document.hidden ? "cachee" : "visible");
+  if (document.hidden) return;
+  if (!pc) { clearTimeout(retryTimer); connect(); }
+  video.play().catch(() => {});
+  if (URL_AUDIO) {
+    if (!apc) { clearTimeout(aTimer); connectAudio(); }
+    audio.muted = muted;
+    if (!muted && audio.srcObject) audio.play().catch(() => {});
+  }
+  updateOverlay();
 });
 
 // ---- toucher de l'ecran du GamePad (21/12/2026) ----
@@ -263,6 +371,7 @@ if (TOUCH) {
   for (const name of ["pointerup", "pointercancel", "lostpointercapture"])
     video.addEventListener(name, ev => { if (ev.pointerId === tId) tRelease(); });
   window.addEventListener("blur", tRelease);
+  document.addEventListener("visibilitychange", () => { if (document.hidden) tRelease(); });   // Echap : reduite
   video.addEventListener("contextmenu", ev => ev.preventDefault());
 }
 
@@ -301,21 +410,23 @@ async function connectAudio() {
     if (["failed", "disconnected", "closed"].includes(apc.connectionState)) aRetry("coupe (" + apc.connectionState + "), nouvel essai");
   };
   try {
-    await apc.setLocalDescription(await apc.createOffer());
+    await me.setLocalDescription(await me.createOffer());
     await new Promise(res => {
-      if (apc.iceGatheringState === "complete") return res();
+      if (me.iceGatheringState === "complete") return res();
       const t = setTimeout(res, 1000);
-      apc.addEventListener("icegatheringstatechange", () => { if (apc.iceGatheringState === "complete") { clearTimeout(t); res(); } });
+      me.addEventListener("icegatheringstatechange", () => { if (me.iceGatheringState === "complete") { clearTimeout(t); res(); } });
     });
-    const resp = await fetch(URL_AUDIO, { method: "POST", headers: { "Content-Type": "application/sdp" }, body: apc.localDescription.sdp });
+    if (me !== apc) return;
+    const resp = await fetch(URL_AUDIO, { method: "POST", headers: { "Content-Type": "application/sdp" }, body: me.localDescription.sdp });
     const text = await resp.text();
+    if (me !== apc) { dropSession(resp); return; }   // tentative remplacee entre-temps
     if (resp.status !== 201 && resp.status !== 200)
       return aRetry(resp.status === 404 ? "pas encore envoye par l'hote" : "reponse " + resp.status);
     aSession = resp.headers.get("Location");
-    await apc.setRemoteDescription({ type: "answer", sdp: text });
+    await me.setRemoteDescription({ type: "answer", sdp: text });
     aText = "son      connexion...";
   } catch (e) {
-    aRetry("erreur " + (e.name || "") + " " + e.message);
+    if (me === apc) aRetry("erreur " + (e.name || "") + " " + e.message);
   }
 }
 if (URL_AUDIO) {
@@ -331,6 +442,7 @@ if (URL_AUDIO) {
   }, 1000);
   window.addEventListener("pywebviewready", () => window.pywebview.api.get_muted().then(setMuted).catch(() => {}));
   setInterval(async () => {
+    if (!needStats()) { aPrev = null; return; }
     if (!apc || apc.connectionState !== "connected") return;
     const stats = await apc.getStats();
     let s = null;

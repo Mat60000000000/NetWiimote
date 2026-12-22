@@ -53,7 +53,7 @@ from . import xinput
 SLOT_WAIT = 5.0          # beta : attente du numero de pont propose par l'hote, puis ancienne methode (premier numero, +1)
 FULL_TEXT = "Partie pleine : plus de place Wiimote"
 from .stream.watch import ScreenWindow, TOUCH_PORT
-from .stream import sound_state
+from .stream import sound_state, view_prefs
 
 LAUNCHER_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 AGENT_PORT = 26770
@@ -691,6 +691,10 @@ class Friend:
     def _sound_file(self):
         return os.path.join(self._config_dir, sound_state.FILE)
 
+    def _view_prefs_file(self):
+        """22/12 : stats de la fenetre video affichees ou non (bouton « i »), config\\lecteur.json."""
+        return os.path.join(self._config_dir, view_prefs.FILE)
+
     def set_view_mode(self, mode):
         if mode not in VIEW_MODES:
             return self._reply({"ok": False, "message": "choix inconnu : %s" % mode})
@@ -832,7 +836,7 @@ class Friend:
         self._view_ready = want_gp or want_tv
         # fermer d'abord celle qui n'est plus voulue
         for w, scr, want in sorted(((self._gp_window, gp, want_gp), (self._tv_window, tv, want_tv)), key=lambda t: t[2]):
-            w.update(host, scr if want else None, display, smooth, self._sound_file())
+            w.update(host, scr if want else None, display, smooth, self._sound_file(), self._view_prefs_file())
 
     def _roles_state(self):
         with self._lock:

@@ -32,7 +32,7 @@ class ScreenWindow:
         self._error = None
         self._last = None              # derniere info d'ecran recue
 
-    def command(self, host, port, path, display, smooth=False, audio_path=None, sound_file=None):
+    def command(self, host, port, path, display, smooth=False, audio_path=None, sound_file=None, prefs_file=None):
         cmd = [self._python, "-u", os.path.join(HERE, "viewer_app.py"), host, "--port", str(port), "--path", path,
                "--title", "%s (NetWiimote)" % self.label, "--quit-on-stdin"]
         if audio_path:                 # son de l'ecran (flux a part) ; coupe/actif d'apres sound_file
@@ -41,6 +41,8 @@ class ScreenWindow:
                 cmd += ["--sound-file", sound_file]
         if smooth:                     # option Fluide : reserve d'une image (lisse les arrivees irregulieres)
             cmd += ["--buffer-ms", str(SMOOTH_MS)]
+        if prefs_file:                 # 22/12 : stats affichees ou non (bouton « i »), garde dans la config de l'ami
+            cmd += ["--prefs-file", prefs_file]
         if self.screen_id == "gamepad":  # 21/12 : clic / glisser dans l'image = ecran tactile du GamePad
             cmd += ["--touch-port", str(TOUCH_PORT)]
         if display and display > 0:
@@ -49,7 +51,7 @@ class ScreenWindow:
             cmd += ["--windowed"]
         return cmd
 
-    def update(self, host, screen, display, smooth=False, sound_file=None):
+    def update(self, host, screen, display, smooth=False, sound_file=None, prefs_file=None):
         """screen = entree de la reponse du canal (dict avec ready, for_you, port, path) ou None."""
         with self._lock:
             self._last = screen
@@ -63,7 +65,8 @@ class ScreenWindow:
                 self._stop()
                 return
             self._wanted = self._held = True
-            target = (host, screen["port"], screen["path"], display, bool(smooth), screen.get("audio_path"), sound_file)
+            target = (host, screen["port"], screen["path"], display, bool(smooth), screen.get("audio_path"), sound_file,
+                      prefs_file)
             if self._proc.alive():
                 if target == self._target:
                     return
