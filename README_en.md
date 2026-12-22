@@ -16,8 +16,9 @@ each with their own Wiimote on their own PC: to the game, every Wiimote is in th
 - **Xbox controller** (360, One or Series, USB or Bluetooth): it can take the GamePad, for a friend or for the host,
   with nothing to set up in Cemu (buttons, sticks, triggers). It has no gyroscope, so aiming by moving the controller
   does not work with it. A Steam Controller, if you have one, still comes first. **Rumble** (new): the Xbox controller
-  rumbles when the game asks for it, for a friend or for the host; in Cemu, raise the « Rumble » slider of the GamePad's
-  DSU controller (it is 0 by default). Not yet tested with a real controller.
+  rumbles when the game asks for it, for a friend or for the host. The « Rumble » slider of the GamePad's DSU controller
+  is now at 100 % by default for new profiles; you can lower it in Cemu (a setting you already made, even 0, is kept).
+  Not yet tested with a real controller.
 - **Touch the GamePad screen**: the friend holding the GamePad clicks or drags in their GamePad video window.
 - **Clean screen** (the friend's TV and GamePad video windows): **F3** hides everything over the picture (buttons,
   stats) and the whole picture becomes the GamePad touch screen, corners included; **F3** brings the buttons back.
@@ -130,9 +131,10 @@ token, valid 10 minutes).
 Beta, tested up to 3 players; not tested with 4 players or more. Rumble is in beta and has not been tested remotely
 yet. Windows only, private network needed for remote play.
 Steam Controller 2 rumble: for the host, a Steam Controller 2 plugged directly into the Cemu PC rumbles if you pick it
-as « SDLController » (tick « Use Motion » and « Rumble »). Steam Controller rumble also works for friends: in Cemu, raise
-the « Rumble » slider of the friend's DSU controller (it is 0 by default). The host launcher's « Vibrations » box does not
-turn this rumble off: it only applies to Wiimotes.
+as « SDLController » (tick « Use Motion » and « Rumble »). Steam Controller rumble also works for friends: the « Rumble »
+slider of the DSU controller is now at 100 % by default for new profiles, and you can lower it in Cemu (a setting you
+already made, even 0, is kept). The host launcher's « Vibrations » box does not turn this rumble off: it only applies
+to Wiimotes.
 Start with Windows (beta): tick « Lancer NetWiimote au démarrage de Windows » (tab « Avancé »); only the launcher
 opens, not Cemu, a game or your Wiimotes.
 

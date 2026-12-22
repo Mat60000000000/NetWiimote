@@ -28,8 +28,9 @@ mais pour la Wii U.
 - **Manette Xbox** (360, One ou Series, en USB ou en Bluetooth) : elle peut tenir le GamePad, chez un ami ou chez
   l'hôte, sans rien régler dans Cemu (boutons, sticks, gâchettes). Elle n'a pas de gyroscope : viser en bougeant la
   manette ne marche pas avec elle. Une Steam Controller, si tu en as une, reste prioritaire. **Vibration** (nouveau) :
-  la manette Xbox vibre quand le jeu le demande, chez un ami comme chez l'hôte ; dans Cemu, monte le curseur « Rumble »
-  de la manette DSU du GamePad (il vaut 0 par défaut). Pas encore testée avec une vraie manette.
+  la manette Xbox vibre quand le jeu le demande, chez un ami comme chez l'hôte. Le curseur « Rumble » de la manette DSU
+  du GamePad est maintenant à 100 % par défaut pour les nouveaux profils ; tu peux le baisser dans Cemu (un réglage déjà
+  fait, même à 0, est gardé). Pas encore testée avec une vraie manette.
 - **Toucher l'écran du GamePad** : l'ami qui tient le GamePad clique ou glisse dans sa fenêtre vidéo du GamePad.
 - **Écran propre** (fenêtres vidéo de l'ami, TV et GamePad) : **F3** cache tout ce qui est par-dessus l'image
   (boutons, stats) et toute l'image devient l'écran tactile du GamePad, coins compris ; **F3** ramène les boutons.
@@ -244,8 +245,9 @@ contient un jeton à usage unique, valable 10 minutes.
 - **À distance** : il faut un réseau privé (par exemple WireGuard) entre l'hôte et les amis.
 - **Vibrations du Steam Controller 2** : pour l'hôte, une Steam Controller 2 branchée directement sur le PC de Cemu
   vibre si tu la choisis en « SDLController » (coche « Use Motion » et « Rumble »). La vibration du Steam Controller
-  fonctionne aussi pour les amis : dans Cemu, monte le curseur « Rumble » de la manette DSU de l'ami (il vaut 0 par
-  défaut). La case « Vibrations » du lanceur hôte ne coupe pas cette vibration : elle ne concerne que les Wiimotes.
+  fonctionne aussi pour les amis : le curseur « Rumble » de la manette DSU est maintenant à 100 % par défaut pour les
+  nouveaux profils, et tu peux le baisser dans Cemu (un réglage déjà fait, même à 0, est gardé). La case « Vibrations »
+  du lanceur hôte ne coupe pas cette vibration : elle ne concerne que les Wiimotes.
 - **Pas encore testé avec du vrai matériel** : la manette Xbox et sa vibration (testées en simulation seulement),
   le déplacement d'une Wiimote pendant une vraie partie (en simulation : la place change bien, sans doublon) et le
   toucher de l'écran du GamePad dans un vrai jeu.
