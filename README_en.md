@@ -24,8 +24,10 @@ each with their own Wiimote on their own PC: to the game, every Wiimote is in th
   **Esc** minimizes the window to the taskbar (it never closes it), **F11** toggles full screen, **Alt+F4** closes it.
 - **Move a player**: the host drags a Wiimote to another player number (or swaps it with another player), during the
   game, without changing Cemu's controller settings or restarting it. The Wiimote changes place in 2 to 4 seconds.
-  For a controller plugged directly into Cemu on the host's PC, or a friend with an old launcher, Cemu does the swap,
-  as before.
+  The host can also move **their own** Wiimote (plugged into their PC, read directly by Cemu) or another controller
+  plugged into Cemu: Cemu does the swap for the current game only, without changing its saved controller settings
+  (the next time Cemu starts, everything is as before). The same goes for a friend with an old launcher. The LED of
+  the host's Wiimote follows its place (Wiimote 2: LED 2).
 
 ## What you need
 - A **Wiimote**. Recommended: a **Wiimote Plus** (MotionPlus inside) or a Wiimote with the MotionPlus accessory;
@@ -137,8 +139,8 @@ to Wiimotes.
 Start with Windows (beta): tick « Lancer NetWiimote au démarrage de Windows » (tab « Avancé »); only the launcher
 opens, not Cemu, a game or your Wiimotes.
 
-- **Not yet tested with real hardware**: moving a Wiimote during a real game (in simulation the place changes
-  correctly, never twice).
+- **Not yet tested with real hardware**: moving a **friend's** Wiimote during a real game (in simulation the place
+  changes correctly, never twice).
 
 *Coming soon:* recenter with the **Share** button, check for updates at startup.
 

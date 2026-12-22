@@ -37,8 +37,11 @@ mais pour la Wii U.
   **Échap** réduit la fenêtre dans la barre des tâches (sans la fermer), **F11** passe en plein écran, **Alt+F4** ferme.
 - **Déplacer un joueur** : l'hôte fait glisser une Wiimote vers un autre numéro de joueur (ou l'échange avec un
   autre joueur), en pleine partie, sans toucher aux réglages des manettes de Cemu ni le redémarrer. La Wiimote
-  change de place en 2 à 4 secondes. Pour une manette branchée directement dans Cemu sur le PC de l'hôte, ou un ami
-  avec un ancien lanceur, c'est Cemu qui fait l'échange, comme avant.
+  change de place en 2 à 4 secondes. L'hôte peut aussi déplacer **sa** Wiimote (branchée sur son PC, lue
+  directement par Cemu) ou une autre manette branchée dans Cemu : c'est Cemu qui fait l'échange, pour la partie en
+  cours seulement, sans changer ses réglages des manettes enregistrés (au prochain lancement de Cemu, tout est comme
+  avant). Même chose pour un ami avec un ancien lanceur. Le voyant de la Wiimote de l'hôte suit sa place
+  (Wiimote 2 : voyant 2).
 - Un **lanceur** simple, pour l'hôte et pour les amis, avec un test qui dit ce qui manque.
 - **Démarrage avec Windows** (bêta) : case **« Lancer NetWiimote au démarrage de Windows »** (onglet **Avancé**).
   Le lanceur s'ouvre seulement : il ne lance ni Cemu, ni une partie, ni tes Wiimotes.
@@ -248,8 +251,8 @@ contient un jeton à usage unique, valable 10 minutes.
   fonctionne aussi pour les amis : le curseur « Rumble » de la manette DSU est maintenant à 100 % par défaut pour les
   nouveaux profils, et tu peux le baisser dans Cemu (un réglage déjà fait, même à 0, est gardé). La case « Vibrations »
   du lanceur hôte ne coupe pas cette vibration : elle ne concerne que les Wiimotes.
-- **Pas encore testé avec du vrai matériel** : le déplacement d'une Wiimote pendant une vraie partie (en simulation :
-  la place change bien, sans doublon).
+- **Pas encore testé avec du vrai matériel** : le déplacement de la Wiimote d'un **ami** pendant une vraie partie (en
+  simulation : la place change bien, sans doublon).
 - *À venir :* recentrer une manette avec le bouton **Share**, **vérifier les mises à jour au démarrage**.
 
 ---
