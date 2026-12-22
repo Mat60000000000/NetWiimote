@@ -307,8 +307,8 @@ Quelque chose ne marche pas ?
   La liste des fichiers modifiés est dans `cemu\SOURCE.txt`, à côté de Cemu NetWiimote.
 - NetWiimote n'est lié ni à Nintendo ni à l'équipe de Cemu. Wii, Wii U, Wiimote et MotionPlus sont des marques
   de Nintendo.
-- Steam, Steam Deck, Steam Controller, DualShock, DualSense et Switch Pro Controller sont des marques de leurs
-  propriétaires.
+- Steam, Steam Deck, Steam Controller, DualShock, DualSense, Switch Pro Controller et Xbox sont des marques
+  de leurs propriétaires.
 
 ---
 

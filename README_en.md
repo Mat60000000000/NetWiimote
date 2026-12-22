@@ -170,8 +170,8 @@ addresses) and **« Masquer mon pseudo »** (your nickname). Tick the ones you w
 NetWiimote: **Mozilla Public License 2.0** (`LICENSE`). Third-party software and licenses: **`LICENCES_TIERCES.txt`**.
 Modified Cemu (MPL 2.0) source: https://github.com/Mat60000000000/Cemu (branch `motionplus-netwiimote`);
 changed files listed in `cemu\SOURCE.txt`. Not affiliated with Nintendo or the Cemu team; Wii, Wii U, Wiimote and
-MotionPlus are Nintendo trademarks. Steam, Steam Deck, Steam Controller, DualShock, DualSense and Switch Pro
-Controller are trademarks of their respective owners.
+MotionPlus are Nintendo trademarks. Steam, Steam Deck, Steam Controller, DualShock, DualSense, Switch Pro
+Controller and Xbox are trademarks of their respective owners.
 
 ## Links
 Made by **Mat60** — Discord https://discord.gg/tudcxznUbJ · YouTube https://www.youtube.com/@Mat60000 ·
