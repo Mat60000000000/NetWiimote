@@ -30,7 +30,7 @@ mais pour la Wii U.
   manette ne marche pas avec elle. Une Steam Controller, si tu en as une, reste prioritaire. **Vibration** (nouveau) :
   la manette Xbox vibre quand le jeu le demande, chez un ami comme chez l'hôte. Le curseur « Rumble » de la manette DSU
   du GamePad est maintenant à 100 % par défaut pour les nouveaux profils ; tu peux le baisser dans Cemu (un réglage déjà
-  fait, même à 0, est gardé). Pas encore testée avec une vraie manette.
+  fait, même à 0, est gardé).
 - **Toucher l'écran du GamePad** : l'ami qui tient le GamePad clique ou glisse dans sa fenêtre vidéo du GamePad.
 - **Écran propre** (fenêtres vidéo de l'ami, TV et GamePad) : **F3** cache tout ce qui est par-dessus l'image
   (boutons, stats) et toute l'image devient l'écran tactile du GamePad, coins compris ; **F3** ramène les boutons.
@@ -248,9 +248,8 @@ contient un jeton à usage unique, valable 10 minutes.
   fonctionne aussi pour les amis : le curseur « Rumble » de la manette DSU est maintenant à 100 % par défaut pour les
   nouveaux profils, et tu peux le baisser dans Cemu (un réglage déjà fait, même à 0, est gardé). La case « Vibrations »
   du lanceur hôte ne coupe pas cette vibration : elle ne concerne que les Wiimotes.
-- **Pas encore testé avec du vrai matériel** : la manette Xbox et sa vibration (testées en simulation seulement),
-  le déplacement d'une Wiimote pendant une vraie partie (en simulation : la place change bien, sans doublon) et le
-  toucher de l'écran du GamePad dans un vrai jeu.
+- **Pas encore testé avec du vrai matériel** : le déplacement d'une Wiimote pendant une vraie partie (en simulation :
+  la place change bien, sans doublon).
 - *À venir :* recentrer une manette avec le bouton **Share**, **vérifier les mises à jour au démarrage**.
 
 ---

@@ -18,7 +18,6 @@ each with their own Wiimote on their own PC: to the game, every Wiimote is in th
   does not work with it. A Steam Controller, if you have one, still comes first. **Rumble** (new): the Xbox controller
   rumbles when the game asks for it, for a friend or for the host. The « Rumble » slider of the GamePad's DSU controller
   is now at 100 % by default for new profiles; you can lower it in Cemu (a setting you already made, even 0, is kept).
-  Not yet tested with a real controller.
 - **Touch the GamePad screen**: the friend holding the GamePad clicks or drags in their GamePad video window.
 - **Clean screen** (the friend's TV and GamePad video windows): **F3** hides everything over the picture (buttons,
   stats) and the whole picture becomes the GamePad touch screen, corners included; **F3** brings the buttons back.
@@ -128,8 +127,8 @@ Off by default. Host: tick **"Invitations Discord (bêta)"**; friend: tick **"Ac
 token, valid 10 minutes).
 
 ## Limits
-Beta, tested up to 3 players; not tested with 4 players or more. Rumble is in beta and has not been tested remotely
-yet. Windows only, private network needed for remote play.
+Beta, tested up to 3 players; not tested with 4 players or more. Wiimote rumble is in beta and has not been tested
+remotely yet. Windows only, private network needed for remote play.
 Steam Controller 2 rumble: for the host, a Steam Controller 2 plugged directly into the Cemu PC rumbles if you pick it
 as « SDLController » (tick « Use Motion » and « Rumble »). Steam Controller rumble also works for friends: the « Rumble »
 slider of the DSU controller is now at 100 % by default for new profiles, and you can lower it in Cemu (a setting you
@@ -138,8 +137,8 @@ to Wiimotes.
 Start with Windows (beta): tick « Lancer NetWiimote au démarrage de Windows » (tab « Avancé »); only the launcher
 opens, not Cemu, a game or your Wiimotes.
 
-- **Not yet tested with real hardware**: the Xbox controller and its rumble (simulated only), moving a Wiimote during
-  a real game (in simulation the place changes correctly, never twice) and touching the GamePad screen in a real game.
+- **Not yet tested with real hardware**: moving a Wiimote during a real game (in simulation the place changes
+  correctly, never twice).
 
 *Coming soon:* recenter with the **Share** button, check for updates at startup.
 
