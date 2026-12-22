@@ -29,6 +29,9 @@ mais pour la Wii U.
   l'hôte, sans rien régler dans Cemu (boutons, sticks, gâchettes). Elle n'a pas de gyroscope : viser en bougeant la
   manette ne marche pas avec elle. Une Steam Controller, si tu en as une, reste prioritaire.
 - **Toucher l'écran du GamePad** : l'ami qui tient le GamePad clique ou glisse dans sa fenêtre vidéo du GamePad.
+- **Écran propre** (fenêtres vidéo de l'ami, TV et GamePad) : **F3** cache tout ce qui est par-dessus l'image
+  (boutons, stats) et toute l'image devient l'écran tactile du GamePad, coins compris ; **F3** ramène les boutons.
+  **Échap** réduit la fenêtre dans la barre des tâches (sans la fermer), **F11** passe en plein écran, **Alt+F4** ferme.
 - **Déplacer un joueur** : l'hôte fait glisser une Wiimote vers un autre numéro de joueur (ou l'échange avec un
   autre joueur), en pleine partie, sans toucher aux réglages des manettes de Cemu ni le redémarrer. La Wiimote
   change de place en 2 à 4 secondes. Pour une manette branchée directement dans Cemu sur le PC de l'hôte, ou un ami

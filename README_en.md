@@ -17,6 +17,9 @@ each with their own Wiimote on their own PC: to the game, every Wiimote is in th
   with nothing to set up in Cemu (buttons, sticks, triggers). It has no gyroscope, so aiming by moving the controller
   does not work with it. A Steam Controller, if you have one, still comes first.
 - **Touch the GamePad screen**: the friend holding the GamePad clicks or drags in their GamePad video window.
+- **Clean screen** (the friend's TV and GamePad video windows): **F3** hides everything over the picture (buttons,
+  stats) and the whole picture becomes the GamePad touch screen, corners included; **F3** brings the buttons back.
+  **Esc** minimizes the window to the taskbar (it never closes it), **F11** toggles full screen, **Alt+F4** closes it.
 - **Move a player**: the host drags a Wiimote to another player number (or swaps it with another player), during the
   game, without changing Cemu's controller settings or restarting it. The Wiimote changes place in 2 to 4 seconds.
   For a controller plugged directly into Cemu on the host's PC, or a friend with an old launcher, Cemu does the swap,
