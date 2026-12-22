@@ -1,8 +1,8 @@
 """Profils de manettes de Cemu (%APPDATA%\\Cemu\\controllerProfiles). Specifique a Cemu.
 
 ensure_dsu_gamepad_profile : cree, s'il n'existe pas, un profil « GamePad lu en DSU » (boutons de la Steam Controller
-servie par sc2dsu, memes boutons que le profil « Ami DSU relais »). On n'ecrase jamais un profil existant : l'hote peut
-le retoucher dans Cemu.
+servie par sc2dsu, memes boutons que le profil « Ami DSU relais » ; vibration a 100 %). On n'ecrase jamais un profil
+existant : l'hote peut le retoucher dans Cemu (y compris le curseur « Rumble », jamais remis a 100 %).
 
 install_net_wiimote_profiles (etape 9A, beta) : ajoute les profils « NetWiimote pont 0 » a « pont 3 » (Wiimote reseau
 du pont N, MotionPlus, extension Auto, touches par defaut de Cemu), SEULEMENT ceux qui manquent, apres une sauvegarde
@@ -20,6 +20,7 @@ MAPPINGS = [(1, 14), (2, 13), (3, 12), (4, 15), (5, 10), (6, 11), (7, 8), (8, 9)
             (17, 39), (18, 45), (19, 44), (20, 38), (16, 2), (21, 41), (22, 47), (23, 46), (24, 40),
             (11, 4), (12, 6), (13, 7), (14, 5)]
 
+# <rumble> : curseur « Rumble » de Cemu, de 0 a 1 (Cemu envoie la force valeur x 255) ; 1 = 100 %
 TEMPLATE = """<?xml version="1.0" encoding="UTF-8"?>
 <emulated_controller>
 \t<type>Wii U GamePad</type>
@@ -30,6 +31,7 @@ TEMPLATE = """<?xml version="1.0" encoding="UTF-8"?>
 \t\t<uuid>{pad}</uuid>
 \t\t<display_name>Controller {pad1}</display_name>
 \t\t<motion>true</motion>
+\t\t<rumble>1</rumble>
 \t\t<axis>
 \t\t\t<deadzone>0.25</deadzone>
 \t\t\t<range>1</range>

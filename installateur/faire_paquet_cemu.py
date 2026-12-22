@@ -85,10 +85,10 @@ Code source
 -----------
 Depot       : https://github.com/Mat60000000000/Cemu
 Branche     : motionplus-netwiimote
-Tag         : netwiimote-2026.12.14
-Commit      : c93527c7768ede95170a596b8f0593744fe3e921
+Tag         : netwiimote-2026.12.22
+Commit      : 4e80ae49f445d03d4af1a6cf3fbf7424ff545ed9
 Base        : ac8379ba66e8d149564f003569d9441464e7b228 (Cemu officiel, branche main, 19/11/2026)
-Comparer    : https://github.com/Mat60000000000/Cemu/compare/ac8379ba66e8...netwiimote-2026.12.14
+Comparer    : https://github.com/Mat60000000000/Cemu/compare/ac8379ba66e8...netwiimote-2026.12.22
 
 Fichiers modifies ou ajoutes par rapport a la base (50) :
   src/Cafe/CafeSystem.cpp
