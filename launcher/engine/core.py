@@ -947,9 +947,16 @@ class Engine:
         if plan.get("busy"):                     # jamais un echange Cemu pendant un deplacement par le lanceur
             return self._reply({"ok": False, "message": "un deplacement est deja en cours : attends quelques secondes, "
                                                         "puis recommence (rien n'a ete change)"})
-        r = self._cemu.command("swap %d %d" % (a, b))
+        # 22/12 : echange par Cemu en memoire seulement (« swap A B session ») : ses reglages des Entrees enregistres ne
+        # changent pas, le prochain lancement de Cemu retrouve tout comme avant. Cemu plus ancien (« usage ») : comme avant.
+        r = self._cemu.command("swap %d %d session" % (a, b))
+        session = r["ok"]
+        if not r["ok"] and "usage" in r["message"]:
+            r = self._cemu.command("swap %d %d" % (a, b))
         if r["ok"] and plan.get("why"):
-            r = dict(r, message="%s ; fait par Cemu (reglages des Entrees modifies) : %s" % (r["message"], plan["why"]))
+            how = ("fait par Cemu pour cette partie seulement (reglages des Entrees de Cemu inchanges)" if session else
+                   "fait par Cemu (reglages des Entrees modifies : Cemu trop ancien pour un echange sans enregistrer)")
+            r = dict(r, message="%s ; %s : %s" % (r["message"], how, plan["why"]))
         return self._done(r, text)
 
     # ---- 21/12 : deplacer des Wiimotes reseau SANS toucher a Cemu ----

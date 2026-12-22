@@ -85,12 +85,12 @@ Code source
 -----------
 Depot       : https://github.com/Mat60000000000/Cemu
 Branche     : motionplus-netwiimote
-Tag         : netwiimote-2026.12.22
-Commit      : 4e80ae49f445d03d4af1a6cf3fbf7424ff545ed9
+Tag         : netwiimote-2026.12.22b
+Commit      : 11f7226f5b9c1d1d5c618c8dbf39c6b234bc8ceb
 Base        : ac8379ba66e8d149564f003569d9441464e7b228 (Cemu officiel, branche main, 19/11/2026)
-Comparer    : https://github.com/Mat60000000000/Cemu/compare/ac8379ba66e8...netwiimote-2026.12.22
+Comparer    : https://github.com/Mat60000000000/Cemu/compare/ac8379ba66e8...netwiimote-2026.12.22b
 
-Fichiers modifies ou ajoutes par rapport a la base (50) :
+Fichiers modifies ou ajoutes par rapport a la base (51) :
   src/Cafe/CafeSystem.cpp
   src/Cafe/CafeSystem.h
   src/Cafe/HW/Espresso/Interpreter/PPCInterpreterHLE.cpp
@@ -114,6 +114,7 @@ Fichiers modifies ou ajoutes par rapport a la base (50) :
   src/gui/wxgui/wxWindowSystem.cpp
   src/input/CMakeLists.txt
   src/input/InputManager.cpp
+  src/input/InputManager.h
   src/input/NetControl.cpp
   src/input/NetControl.h
   src/input/api/Controller.h
