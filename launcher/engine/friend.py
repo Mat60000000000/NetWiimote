@@ -2001,7 +2001,9 @@ class Friend:
         self._progress_set("lancement de l'agent DSU...")
         watch = AgentWatch()
         try:
-            target = ["--target", "127.0.0.1:%d" % self._xbox_port] if steam.get("source") == "xbox" else []
+            # manette Xbox : agent vers son serveur DSU ; 22/12 : la vibration du jeu lui est transmise (XInput)
+            target = (["--target", "127.0.0.1:%d" % self._xbox_port, "--rumble-to-target"]
+                      if steam.get("source") == "xbox" else [])
             proc = Proc(cmd + ["-u", os.path.join(self._dir, "dsu_agent.py"), "--host", "%s:%d" % (host, AGENT_PORT),
                                "--touch-port", str(TOUCH_PORT)] + target,   # 21/12 : ecran tactile ; manette Xbox
                         self._dir, watch.on_line, journal=self._journal("agent_dsu"))

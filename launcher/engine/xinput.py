@@ -16,13 +16,22 @@ Controller) : A = Croix (bas), B = Rond (droite), X = Carre (gauche), Y = Triang
 L2/R2 analogiques (+ bouton numerique au-dela de 30/255, seuil de XInput), Back = Share, Start = Options, clics des
 sticks = L3/R3, croix directionnelle. Le profil Cemu du GamePad (« Ami DSU relais », « Hote DSU local ») marche donc
 tel quel. Pas de gyroscope : horodatage du mouvement toujours a 0 (Cemu n'integre jamais de mouvement pour elle),
-gyro a 0. Pas de bouton Guide (XInput ne le donne pas), pas de vibration dans ce lot.
-Adresse « MAC » DSU = 4E:57:58:42:00:<numero> (« NWXB ») : l'hote reconnait une manette Xbox (nom « Xbox »)."""
+gyro a 0. Pas de bouton Guide (XInput ne le donne pas).
+Adresse « MAC » DSU = 4E:57:58:42:00:<numero> (« NWXB ») : l'hote reconnait une manette Xbox (nom « Xbox »).
+
+Vibration (22/12/2026) : le message DSU 0x100003 du Cemu NetWiimote (meme message que pour la Steam Controller :
+octet 20 = 1, octet 21 = numero DSU, octet 28 = moteur (0 = les deux, 1 = gauche, 2 = droit), octet 29 = force 0..255)
+fait vibrer la manette XInput de CE numero DSU, et elle seule (XInputSetState). Chez l'hote, Cemu l'envoie directement
+ici (profil « Hote DSU local ») ; chez l'ami, il passe par le relais de l'hote puis dsu_agent.py --rumble-to-target.
+Force limitee a RUMBLE_MAX (75 % des moteurs). Plus de demande depuis RUMBLE_TIMEOUT (1 s ; Cemu la renvoie toutes les
+100 ms), manette debranchee, arret du serveur ou du lanceur : vibration remise a 0."""
+import atexit
 import ctypes
 import select
 import socket
 import struct
 import time
+import weakref
 import zlib
 
 PORT = 26762
@@ -34,6 +43,9 @@ POLL = 0.004                    # lecture des manettes branchees : 250 fois par 
 RESEND = 0.02                   # meme etat : renvoye au moins toutes les 20 ms (Cemu garde le dernier etat)
 SCAN_ABSENT = 1.0               # numeros XInput sans manette : regardes une fois par seconde (appel lent sans manette)
 MSG_VERSION, MSG_INFO, MSG_DATA = 0x100000, 0x100001, 0x100002
+MSG_RUMBLE = 0x100003           # vibration (Cemu NetWiimote), voir plus haut
+RUMBLE_TIMEOUT = 1.0            # plus de demande de vibration depuis 1 s : arret
+RUMBLE_MAX = 49152              # force maximale des moteurs : 75 % de 65535
 ERROR_SUCCESS = 0
 
 # boutons XInput
@@ -50,6 +62,15 @@ class XINPUT_GAMEPAD(ctypes.Structure):
 
 class XINPUT_STATE(ctypes.Structure):
     _fields_ = [("dwPacketNumber", ctypes.c_uint), ("Gamepad", XINPUT_GAMEPAD)]
+
+
+class XINPUT_VIBRATION(ctypes.Structure):
+    _fields_ = [("wLeftMotorSpeed", ctypes.c_ushort), ("wRightMotorSpeed", ctypes.c_ushort)]
+
+
+def motor_speed(force):
+    """Force DSU 0..255 -> vitesse d'un moteur XInput 0..RUMBLE_MAX."""
+    return (max(0, min(255, int(force))) * RUMBLE_MAX + 127) // 255
 
 
 def load_dll():
@@ -94,6 +115,17 @@ class Reader:
         g = st.Gamepad
         return {"buttons": int(g.wButtons), "lt": int(g.bLeftTrigger), "rt": int(g.bRightTrigger),
                 "lx": int(g.sThumbLX), "ly": int(g.sThumbLY), "rx": int(g.sThumbRX), "ry": int(g.sThumbRY)}
+
+    def vibrate(self, index, left, right):
+        """Moteurs gauche et droit de la manette XInput index (0..65535, bornes a RUMBLE_MAX). True si accepte.
+        Jamais d'exception : DLL absente, manette debranchee ou erreur = False."""
+        if self._dll is None:
+            return False
+        try:
+            v = XINPUT_VIBRATION(max(0, min(RUMBLE_MAX, int(left))), max(0, min(RUMBLE_MAX, int(right))))
+            return self._dll.XInputSetState(int(index), ctypes.byref(v)) == ERROR_SUCCESS
+        except Exception:
+            return False
 
     def connected(self):
         """Numeros XInput des manettes branchees maintenant (lecture forcee des 4)."""
@@ -164,6 +196,15 @@ def data_packet(slot, number, pad, server_id):
     return _header(body, server_id)
 
 
+_SERVERS = weakref.WeakSet()    # serveurs vivants : vibration remise a 0 a la sortie du lanceur (atexit)
+
+
+@atexit.register
+def _stop_all_rumble():
+    for srv in list(_SERVERS):
+        srv.stop_rumble()
+
+
 class Server:
     """Serveur DSU des manettes Xbox. send(paquet, adresse) envoie ; tick(now) lit les manettes et envoie aux abonnes."""
 
@@ -176,6 +217,10 @@ class Server:
         self._sent = {}                 # (client, numero DSU) -> (etat, moment)
         self.clients = {}               # adresse -> {"until": moment, "slots": set ou None (toutes)}
         self._summary = None
+        self.rumble = {}                # numero XInput -> {"left", "right", "last"} : vibration demandee
+        self._applied = {}              # numero XInput -> (gauche, droit) envoye a la manette (absent = 0)
+        self._rumble_logged = False
+        _SERVERS.add(self)
 
     # -- demandes des clients (Cemu, ou l'agent DSU qui relaie Cemu)
     def handle(self, data, addr):
@@ -200,6 +245,59 @@ class Server:
                     c["slots"].add(slot)
                 else:
                     c["slots"] = None                       # toutes les manettes (par adresse : on ne trie pas)
+            elif kind == MSG_RUMBLE:
+                self._on_rumble(data, now)
+        except Exception:
+            pass
+
+    # -- vibration (message 0x100003)
+    def _on_rumble(self, data, now):
+        """Seulement par numero (octet 20 = 1) et seulement la manette de ce numero DSU ; inconnu : ignore."""
+        if len(data) < 30 or data[20] != 1:
+            return
+        index = next((i for i, s in self.slots.items() if s == data[21]), None)
+        if index is None:
+            return
+        motor, speed = data[28], motor_speed(data[29])
+        r = self.rumble.setdefault(index, {"left": 0, "right": 0, "last": now})
+        if motor in (0, 1):
+            r["left"] = speed
+        if motor in (0, 2):
+            r["right"] = speed
+        r["last"] = now
+        if speed and not self._rumble_logged:            # journal : une seule ligne, a la premiere vibration
+            self._rumble_logged = True
+            try:
+                self._log("manettes Xbox : vibration demandee par le jeu (DSU %d)" % data[21])
+            except Exception:
+                pass
+        self._apply_rumble(now)
+
+    def _apply_rumble(self, now):
+        """Envoie aux manettes la vibration voulue, seulement quand elle change. 0 si plus de demande depuis
+        RUMBLE_TIMEOUT ou si la manette est debranchee."""
+        for index in set(self.rumble) | set(self._applied):
+            r = self.rumble.get(index)
+            if r is not None and (index not in self.slots or now - r["last"] >= RUMBLE_TIMEOUT):
+                del self.rumble[index]                       # debranchee ou sans nouvelles : oubliee
+                r = None
+            want = (r["left"], r["right"]) if r is not None else (0, 0)
+            if want == self._applied.get(index, (0, 0)):
+                continue
+            ok = self._reader.vibrate(index, *want)
+            if want == (0, 0):
+                self._applied.pop(index, None)               # arret : jamais redemande (debranchee : refuse, normal)
+            elif ok:
+                self._applied[index] = want
+            # refus d'une vibration : redemande au prochain tour tant que la demande est fraiche
+
+    def stop_rumble(self):
+        """Tout a 0 (arret du serveur, du lanceur). Jamais d'exception."""
+        try:
+            for index in set(self.rumble) | set(self._applied):
+                self._reader.vibrate(index, 0, 0)
+            self.rumble.clear()
+            self._applied.clear()
         except Exception:
             pass
 
@@ -239,6 +337,7 @@ class Server:
     def tick(self):
         now = self._clock()
         self.poll()
+        self._apply_rumble(now)
         for addr in [a for a, c in self.clients.items() if c["until"] < now]:
             del self.clients[addr]
             for k in [k for k in self._sent if k[0] == addr]:
@@ -331,6 +430,7 @@ class LocalServer:
                     except Exception:
                         pass                              # une erreur de lecture ne tue jamais le serveur
         finally:
+            srv.stop_rumble()                             # arret : aucune manette ne reste en train de vibrer
             try:
                 sock.close()
             except OSError:
@@ -343,6 +443,8 @@ class LocalServer:
             stop.set()
         if thread is not None:
             thread.join(1.0)
+        if self.server is not None:
+            self.server.stop_rumble()                     # au cas ou le fil ne se serait pas arrete a temps
 
     def pads(self):
         """{numero DSU: 2} des manettes Xbox branchees (vide si le serveur est arrete)."""

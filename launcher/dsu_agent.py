@@ -9,6 +9,9 @@ Il transmet les paquets DSU entre sc2dsu (127.0.0.1:26760) et dsu_relay_host.py 
 Vibration (Cemu NetWiimote) : le message DSU 0x100003 venu de l'hote n'est PAS donne a sc2dsu ; l'agent fait vibrer
 le Steam Controller 2 lui-meme (hidapi, interface FF00:0001, comme outils_essais/vibration_sc2). Arret tout seul si plus
 aucun message de vibration pendant 0,5 s, et a la fermeture. Vibration impossible : ignoree, le reste continue.
+Manette Xbox (22/12/2026, --rumble-to-target, donne par le lanceur avec --target 127.0.0.1:26762) : le message de
+vibration est transmis tel quel au serveur DSU des manettes Xbox du lanceur (engine/xinput.py), qui fait vibrer la
+manette de ce numero (XInputSetState) ; la Steam Controller n'est alors jamais touchee.
 
 Toucher de l'ecran du GamePad (21/12/2026) : la fenetre video de l'ami (engine/stream/viewer_app.py) envoie ses
 appuis a l'agent, en local seulement (127.0.0.1:26771, --touch-port). L'agent les met dans le « pave tactile » (point 1)
@@ -252,6 +255,8 @@ def main():
     ap.add_argument("--target", default="127.0.0.1:26760", help="serveur DSU local (sc2dsu)")
     ap.add_argument("--touch-port", type=int, default=TOUCH_PORT,
                     help="toucher de l'ecran du GamePad venu de la fenetre video (127.0.0.1 seulement ; 0 = sans)")
+    ap.add_argument("--rumble-to-target", action="store_true",
+                    help="vibration transmise au serveur DSU local (manette Xbox du lanceur) au lieu du Steam Controller")
     args = ap.parse_args()
     host, target = parse(args.host), parse(args.target)
     up = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -268,13 +273,15 @@ def main():
             touch_sock = None
             print("toucher de l'ecran du GamePad indisponible (port local %d : %s)" % (args.touch_port, e))
     rumble = Rumble()
+    if args.rumble_to_target:
+        print("vibration : transmise au serveur des manettes Xbox du lanceur (%s:%d)" % target)
     try:
-        loop(up, local, host, rumble, Touch() if touch_sock else None, touch_sock)
+        loop(up, local, host, rumble, Touch() if touch_sock else None, touch_sock, args.rumble_to_target)
     finally:
         rumble.close()                      # fermeture : vibration 0
 
 
-def loop(up, local, host, rumble, touch=None, touch_sock=None):
+def loop(up, local, host, rumble, touch=None, touch_sock=None, rumble_to_target=False):
     last_hello = 0.0
     last_down = 0.0
     last_stat = time.monotonic()
@@ -318,7 +325,13 @@ def loop(up, local, host, rumble, touch=None, touch_sock=None):
             if s is up:
                 if data[:1] == DATA:
                     if is_rumble(data[1:]):         # vibration : pour la manette, pas pour sc2dsu
-                        rumble.on_message(data[1:])
+                        if rumble_to_target:        # manette Xbox : le serveur du lanceur la fait vibrer
+                            try:
+                                local.send(data[1:])
+                            except OSError:
+                                pass
+                        else:
+                            rumble.on_message(data[1:])
                         continue
                     try:
                         local.send(data[1:])
